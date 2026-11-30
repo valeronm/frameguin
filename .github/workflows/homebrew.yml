@@ -1,0 +1,60 @@
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    if: ${{ !github.event.release.prerelease }}
+    concurrency:
+      group: homebrew
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the published tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="frameguin-${GITHUB_REF_NAME#v}-x86_64-linux.tar.xz"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --dir release-assets --pattern "$asset" --pattern "$asset.sha256"
+          (cd release-assets && sha256sum -c "$asset.sha256")
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.20.3
+          args: release --clean
+        env:
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+
+      - name: Update the Homebrew tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [ "$GITHUB_REF_NAME" != "$latest" ]; then
+            echo "Skipping $GITHUB_REF_NAME. The latest stable release is $latest."
+            exit 0
+          fi
+
+          git clone --depth 1 --branch "$DEFAULT_BRANCH" "https://github.com/$GITHUB_REPOSITORY.git" tap
+          install -Dm644 dist/frameguin.rb tap/Casks/frameguin.rb
+          git -C tap add Casks/frameguin.rb
+          if git -C tap diff --cached --quiet; then
+            exit 0
+          fi
+          git -C tap -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update Homebrew cask to $GITHUB_REF_NAME"
+          git -C tap -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
