@@ -22,8 +22,8 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          # The same list README gives for building by hand; both have to
-          # change together.
+          # The same list docs/CONTRIBUTING.md gives for building by hand; both
+          # have to change together.
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config \
             libgtk-4-dev libadwaita-1-dev libudev-dev
