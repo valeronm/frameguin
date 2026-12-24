@@ -136,6 +136,15 @@ pub trait ThermalEc: Send + Sync {
     /// Writes one sensor's `temp_fan_off` and `temp_fan_max`, in kelvin, and
     /// the rest of its thresholds back as read.
     fn set_fan_ramp(&self, index: u8, start: u32, full: u32) -> DeviceResult<()>;
+    /// Takes the fan from the EC's own fan logic and has the EC hold it at
+    /// `rpm`, 0 stopping it, until it is handed back or the host resumes,
+    /// reboots or shuts down.
+    fn set_fan_rpm(&self, index: u8, rpm: u32) -> DeviceResult<()>;
+    /// Hands the fan back to the EC's own fan logic.
+    fn set_fan_auto(&self, index: u8) -> DeviceResult<()>;
+    /// Whether the firmware takes both writes per fan, there being no
+    /// readback of either to probe them by.
+    fn drives_fans(&self) -> bool;
 }
 
 /// The enables of the two indicators behind the charging LED's one id, left
@@ -624,6 +633,28 @@ impl ThermalEc for Ec {
         config.temp_fan_max = full;
         ec.set_thermal_threshold(sensor, config)
             .map_err(device_error)
+    }
+
+    fn set_fan_rpm(&self, index: u8, rpm: u32) -> DeviceResult<()> {
+        self.ec()
+            .send_command(
+                EcCommands::PwmSetFanTargetRpm as u16,
+                1,
+                &thermal::target_rpm_request(index, rpm),
+            )
+            .map(drop)
+            .map_err(device_error)
+    }
+
+    fn set_fan_auto(&self, index: u8) -> DeviceResult<()> {
+        self.ec().autofanctrl(Some(index)).map_err(device_error)
+    }
+
+    /// Version 1 of each is the one that names a fan; version 2 of the auto
+    /// command, which alone can be read back, is on too few boards to lean
+    /// on.
+    fn drives_fans(&self) -> bool {
+        self.offers(EcCommands::PwmSetFanTargetRpm, 1) && self.offers(EcCommands::AutoFanCtrl, 1)
     }
 }
 
