@@ -603,8 +603,9 @@ the product it was read from.
   after `multi-user.target`, which waits on the oneshot. The fingerprint
   blink's watch, a policy rather than a wanted value, is taken up on every
   start where its switch is on: watching writes nothing until a reader waits,
-  and the unit's call at boot, resume and install starts one. Re-asserting a
-  value in force costs nothing, so the call needs no record of having run.
+  and the unit's call at boot and resume starts one, as `install.sh` does
+  without restoring. Re-asserting a value in force costs nothing, so the
+  call needs no record of having run.
   Recording happens only while the switch is on and switching it off drops
   every wanted value, so the store holds a wanted value exactly while the
   switch is on. Switching it on records what each device finds in force,
