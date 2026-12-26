@@ -82,24 +82,30 @@ async fn unit_state(connection: &zbus::Connection) -> zbus::Result<String> {
         })
 }
 
-/// Which of an install's service files are on disk, and whether the daemon the
-/// activation file names is, for a report whose bus call failed. It cannot
-/// separate installed-and-not-starting.
+/// A file on disk does not show whether the daemon starts.
 fn installed_service_files() -> String {
     // Named for the bus, not for GTK: the activation file is the bus name's,
     // and the two being the same string today is a coincidence of spelling.
-    let activation = format!(
-        "/usr/share/dbus-1/system-services/{}.service",
-        frameguin_wire::BUS_NAME
-    );
-    let activated_daemon = std::fs::read_to_string(&activation).ok().and_then(|text| {
-        text.lines()
-            .find_map(|line| line.strip_prefix("Exec="))
-            .map(str::to_string)
+    // `install.sh` writes under /usr/share or /usr/local/share, and the bus
+    // looks in /usr/local/share first.
+    let activations = ["/usr/local/share", "/usr/share"].map(|share| {
+        format!(
+            "{share}/dbus-1/system-services/{}.service",
+            frameguin_wire::BUS_NAME
+        )
     });
+    let activated_daemon = activations
+        .iter()
+        .find_map(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| {
+            text.lines()
+                .find_map(|line| line.strip_prefix("Exec="))
+                .map(str::to_string)
+        });
 
-    let present: Vec<String> = [activation, format!("/etc/systemd/system/{DAEMON_UNIT}")]
+    let present: Vec<String> = activations
         .into_iter()
+        .chain([format!("/etc/systemd/system/{DAEMON_UNIT}")])
         .chain(activated_daemon)
         .filter(|path| std::path::Path::new(path).exists())
         .collect();

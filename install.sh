@@ -23,10 +23,19 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 app_id="io.github.valeronm.Frameguin"
-# /usr/local is the FHS slot for software installed outside the package
+# /usr/local is the FHS directory for software installed outside the package
 # manager. polkit, D-Bus and the icon theme read from fixed system
-# directories, so those files stay put wherever the rest goes.
+# directories, so PREFIX does not move their files.
 prefix="${PREFIX:-$default_prefix}"
+
+# An image-based system such as Fedora Atomic mounts /usr read-only and keeps
+# /usr/local writable. polkit reads actions from /usr/local/share only since
+# version 126. The bus reads a copy in /usr/local/share first, and what is
+# written to an unlocked /usr can be lost at the next boot.
+share=/usr/share
+if [ ! -w "$share" ] || [ -e "/usr/local/share/dbus-1/system-services/$app_id.service" ]; then
+    share=/usr/local/share
+fi
 
 # A checkout has the binaries in cargo's build tree; a release tarball ships
 # them beside this script.
@@ -48,19 +57,19 @@ files=(
     755 "$built/frameguin-daemon"              "$prefix/libexec/frameguin-daemon"
     755 "$built/frameguin"                     "$prefix/bin/frameguin"
     644 "$data/$app_id.conf"                   "/etc/dbus-1/system.d/$app_id.conf"
-    644 "$rendered/$app_id.service"            "/usr/share/dbus-1/system-services/$app_id.service"
+    644 "$rendered/$app_id.service"            "$share/dbus-1/system-services/$app_id.service"
     # /etc, not /usr/lib: /usr/lib/systemd/system belongs to the package
     # manager.
     644 "$rendered/frameguin-daemon.service"   "/etc/systemd/system/frameguin-daemon.service"
     644 "$data/frameguin-restore.service"      "/etc/systemd/system/frameguin-restore.service"
     644 "$data/frameguin-sleep.service"        "/etc/systemd/system/frameguin-sleep.service"
-    644 "$data/$app_id.policy"                 "/usr/share/polkit-1/actions/$app_id.policy"
-    644 "$data/$app_id.desktop"                "/usr/share/applications/$app_id.desktop"
-    644 "$data/icons/$app_id.svg"              "/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
-    644 "$data/icons/$app_id-symbolic.svg"     "/usr/share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
+    644 "$data/$app_id.policy"                 "$share/polkit-1/actions/$app_id.policy"
+    644 "$data/$app_id.desktop"                "$share/applications/$app_id.desktop"
+    644 "$data/icons/$app_id.svg"              "$share/icons/hicolor/scalable/apps/$app_id.svg"
+    644 "$data/icons/$app_id-symbolic.svg"     "$share/icons/hicolor/symbolic/apps/$app_id-symbolic.svg"
     # The app icon again for the tray, under a name with no -symbolic sibling
     # for Plasma to swap it for.
-    644 "$data/icons/$app_id.svg"              "/usr/share/icons/hicolor/scalable/apps/$app_id-color.svg"
+    644 "$data/icons/$app_id.svg"              "$share/icons/hicolor/scalable/apps/$app_id-color.svg"
 )
 
 if [ "${1:-}" = "--uninstall" ]; then
@@ -84,13 +93,15 @@ if [ "${1:-}" = "--uninstall" ]; then
     # Removing this script while it runs is safe: bash reads through an open
     # descriptor, which unlink does not invalidate.
     for ((i = 0; i < ${#files[@]}; i += 3)); do
-        rm -f "${files[i + 2]}"
+        # An install made while /usr was unlocked may have left a second copy.
+        rm -f "${files[i + 2]}" "${files[i + 2]/#"$share"//usr/local/share}"
+        [ ! -w /usr/share ] || rm -f "${files[i + 2]/#"$share"//usr/share}"
     done
     if [ -z "$keep_state" ]; then
         rm -rf "$state"
     fi
     systemctl daemon-reload
-    gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+    gtk-update-icon-cache -f "$share/icons/hicolor" 2>/dev/null || true
     if [ "$keep_state" = fan ]; then
         echo "The fan could not be set back to Factory, so its original temperatures stay in $state."
         echo "Once the embedded controller has restarted, that directory can be deleted."
@@ -150,6 +161,16 @@ if [ -n "$outdated" ]; then
     exit 1
 fi
 
+if [ "$share" != /usr/share ]; then
+    # "pkaction version 127", and "0.120" before the numbering changed.
+    polkit="$(pkaction --version 2>/dev/null)" || true
+    polkit="${polkit##* }"
+    if ! [ "${polkit%%.*}" -ge 126 ] 2>/dev/null; then
+        echo "installing under $share needs polkit 126 or newer; found ${polkit:-none}; nothing was installed" >&2
+        exit 1
+    fi
+fi
+
 # *.in templates carry the daemon's absolute path.
 for tmpl in "$data"/*.in; do
     name="${tmpl##*/}"
@@ -190,7 +211,7 @@ rm -f "/usr/share/metainfo/$app_id.metainfo.xml" "$prefix/share/man/man1/framegu
 for ((i = 0; i < ${#files[@]}; i += 3)); do
     install -Dm"${files[i]}" "${files[i + 1]}" "${files[i + 2]}"
 done
-gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+gtk-update-icon-cache -f "$share/icons/hicolor" 2>/dev/null || true
 
 systemctl daemon-reload
 systemctl enable frameguin-restore.service

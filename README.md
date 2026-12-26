@@ -71,6 +71,8 @@ icon.
 Requires x86_64 Linux with GTK 4, libadwaita 1.5+, systemd, and polkit (Ubuntu
 24.04+, Fedora 40+, Debian 13+, Arch, etc.) on a Framework computer. On other
 architectures, [build from source](docs/CONTRIBUTING.md#build-from-source).
+Where `/usr` is read-only, as on Bazzite and other Fedora Atomic systems,
+polkit 126 or newer is needed.
 
 > **GNOME users:** Stock GNOME needs the
 > [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)
