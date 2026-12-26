@@ -5,11 +5,10 @@
 //! none, the way a failed read is, and the ports are still read.
 //!
 //! The reading is always the whole block, never the summary the battery row
-//! alone would need. The daemon walks the same memmap for either, and the two
-//! figures it reaches past the memmap for are asked of the pack once per
-//! daemon run and remembered — so the wide call costs a few strings of
-//! marshalling, where the narrow one would cost a branch that can be wrong,
-//! and being wrong here means a report showing a row it did not read.
+//! alone would need. The daemon walks the same memmap for either, and what it
+//! asks of the pack past the memmap it remembers — so the wide call costs a few
+//! more fields of marshalling, where the narrow one would cost a branch that can
+//! be wrong, and being wrong here means a report showing a row it did not read.
 
 use frameguin_contract::{
     Attached, BatteryCondition, BatteryControl, BatteryFeature, BatteryInfo, ChargeFlow,
