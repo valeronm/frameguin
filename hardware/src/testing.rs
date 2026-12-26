@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll, Waker};
 
 use frameguin_contract::{
@@ -247,6 +247,8 @@ pub struct EcCharger {
     pub extender: bool,
     /// None on a charger whose registers nothing decodes.
     pub limiter: Option<ChargeLimiter>,
+    /// Run as a charge limit is written, for what else happens meanwhile.
+    pub on_limit: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl Default for EcCharger {
@@ -259,6 +261,7 @@ impl Default for EcCharger {
             written: Mutex::default(),
             extender: true,
             limiter: Some(ChargeLimiter::Charger),
+            on_limit: OnceLock::new(),
         }
     }
 }
@@ -281,6 +284,9 @@ impl Charger for EcCharger {
 
     fn set_charge_limit(&self, percent: u8) -> DeviceResult<()> {
         *self.limit.lock().unwrap() = percent;
+        if let Some(meanwhile) = self.on_limit.get() {
+            meanwhile();
+        }
         Ok(())
     }
 
@@ -390,12 +396,29 @@ impl PowerLedEc for LedEc {
     }
 }
 
+/// Which writes the kernel turns down, moved under a device that already
+/// has the [`Leds`].
+#[derive(Default)]
+pub struct Refusals {
+    pub darken: AtomicBool,
+    pub flash: AtomicBool,
+    pub release: AtomicBool,
+}
+
+fn refused(refusal: &AtomicBool) -> DeviceResult<()> {
+    if refusal.load(Ordering::Relaxed) {
+        return Err(DeviceError::Failed("trigger: permission denied".into()));
+    }
+    Ok(())
+}
+
 /// A LED class with one node, or none, keeping the kernel's account of
-/// whether the LED is held dark.
+/// whether the LED is held dark or held lit.
 pub struct Leds {
     pub controllable: bool,
     pub dark: Mutex<bool>,
-    pub refusing_release: bool,
+    pub lit: Mutex<bool>,
+    pub refusing: Arc<Refusals>,
     pub log: Log,
 }
 
@@ -404,7 +427,8 @@ impl Default for Leds {
         Self {
             controllable: true,
             dark: Mutex::new(false),
-            refusing_release: false,
+            lit: Mutex::new(false),
+            refusing: Arc::default(),
             log: Log::default(),
         }
     }
@@ -419,14 +443,34 @@ impl LedClass for Leds {
         self.controllable && *self.dark.lock().unwrap()
     }
 
+    fn held(&self) -> bool {
+        self.held_dark() || *self.lit.lock().unwrap()
+    }
+
     fn darken(&self) -> DeviceResult<()> {
         if !self.controllable {
             return Err(DeviceError::NotSupported(
                 "the kernel has no node to hold this LED with".into(),
             ));
         }
+        refused(&self.refusing.darken)?;
         *self.dark.lock().unwrap() = true;
+        *self.lit.lock().unwrap() = false;
         self.log.lock().unwrap().push("darken".into());
+        Ok(())
+    }
+
+    fn flash(&self, lit: bool) -> DeviceResult<()> {
+        if !self.controllable {
+            return Err(DeviceError::NotSupported(
+                "the kernel has no node to hold this LED with".into(),
+            ));
+        }
+        refused(&self.refusing.flash)?;
+        *self.dark.lock().unwrap() = !lit;
+        *self.lit.lock().unwrap() = lit;
+        let phase = if lit { "lit" } else { "dark" };
+        self.log.lock().unwrap().push(phase.into());
         Ok(())
     }
 
@@ -434,9 +478,7 @@ impl LedClass for Leds {
         if !self.held_dark() {
             return Ok(());
         }
-        if self.refusing_release {
-            return Err(DeviceError::Failed("trigger: permission denied".into()));
-        }
+        refused(&self.refusing.release)?;
         *self.dark.lock().unwrap() = false;
         self.log.lock().unwrap().push("release".into());
         Ok(())
