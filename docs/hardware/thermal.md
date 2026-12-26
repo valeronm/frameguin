@@ -296,8 +296,32 @@ sensor at 52 to 60 °C, each step held 15 s:
 
 - Every duty under about 17 % ran the fan below the 1800 RPM `rpm_min`
   the EC's own logic never goes under.
-- No target speed has been measured yet; the hand-back paths are from the
-  source.
+
+Ten minutes with every processor thread loaded, then three of cooling, at the
+performance power profile on the charger, one run each. The EC's run had
+every sensor at its factory thresholds:
+
+| Reading | Balanced | Quiet | The EC's logic |
+|---|---|---|---|
+| Fan first read turning | 4 s | 5 s | 16 s |
+| Fan speed, highest | 6105 RPM | 5994 RPM | about 4200 RPM |
+| Fan speed, last two and a half minutes | 4551 to 4615 RPM | 4311 to 4408 RPM | 4079 to 4201 RPM |
+| Processor die, the same minutes | 91 to 92 °C | 93 to 94 °C | 94 to 95 °C |
+| Time the kernel counts the package throttled | none | 0.2 s | 7 s |
+| Fan stopped after the load | within 90 s | within 50 s | still turning at 3 min |
+
+- The EC holds a target the daemon sets: at 92 °C Balanced asks for 66%,
+  4623 RPM, and the fan read 4551 to 4615.
+- The highest speed on both curves came about 30 s in, the die at 100 °C on
+  the processor's short boost. All the throttling fell in the same seconds.
+- On Quiet the fan started again for a few seconds twice in the minute after
+  it stopped. The first followed the die from 54 to 68 °C on a burst of work.
+- `cpu_f75303@4d`, the thermistor beside the processor, peaked at 60 to 62 °C
+  in all three.
+- After a `SIGKILL` the hand-back ran before systemd started the daemon
+  again, and the curve was taken up. The fan was stopped at the time, so
+  what the EC does with a turning one was not read. The other hand-back
+  paths are from the source.
 
 ## Sensor names
 
