@@ -38,7 +38,7 @@ pub(crate) trait Store: Send + Sync {
 
 /// A value the store can keep and name again. What the store cannot name
 /// is refused here.
-pub(crate) trait Stored: Copy + Send {
+pub(crate) trait Stored: Sized + Send {
     fn from_stored(value: &str) -> Option<Self>;
     fn stored(&self) -> String;
 
@@ -71,6 +71,12 @@ impl<V: Stored> Setting<V> {
 
     pub(crate) fn set(&self, value: Option<&V>) {
         self.store.set(self.key, value.map(Stored::stored));
+    }
+
+    /// [`Store::save`], for a record that has to be on disk before the
+    /// hardware is written.
+    pub(crate) fn save(&self, value: &V) -> DeviceResult<()> {
+        self.store.save(self.key, value.stored())
     }
 }
 

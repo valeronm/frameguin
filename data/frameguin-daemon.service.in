@@ -10,6 +10,14 @@ ExecStart=@LIBEXECDIR@/frameguin-daemon
 # After a crash nothing may activate it, and a blink cut off leaves the power LED
 # held until a start.
 Restart=on-failure
+# Run however the daemon ended, a crash or a kill included: a fan curve is
+# followed only while it runs, and the EC holds the last speed it set.
+ExecStopPost=@LIBEXECDIR@/frameguin-daemon --hand-back-fans
+# Petted from the thread a fan curve is followed on, so a daemon hung
+# without exiting is killed and ends as a crash does, the fans handed back
+# and the daemon started again; well above the 2 s tick and the EC calls a
+# tick can wait behind.
+WatchdogSec=30
 ProtectHome=yes
 PrivateTmp=yes
 StateDirectory=frameguin
