@@ -5,7 +5,7 @@ use frameguin_contract::{BatteryInfo, ChargeFlow, ChargeLimiter};
 /// One reading alone can catch the pack's request, the charger's setting and
 /// the current out of step, and a supply that just keeps up moves across
 /// `hardware`'s threshold from one reading to the next.
-const AGREEING: u8 = 3;
+const READINGS_TO_SETTLE: u8 = 3;
 
 /// The limiter to show, over the readings so far.
 #[derive(Default)]
@@ -54,7 +54,7 @@ impl Settled {
             _ => 1,
         };
         self.run = Some((reading, agreeing));
-        if agreeing >= AGREEING {
+        if agreeing >= READINGS_TO_SETTLE {
             self.shown = Some(reading);
         }
         self.shown
