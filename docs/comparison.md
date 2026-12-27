@@ -10,7 +10,7 @@ one reaches the hardware is in the README's
 |---|---|
 | [framework_tool](https://github.com/FrameworkComputer/framework-system) | 0.6.7 |
 | [YAFI](https://github.com/Steve-Tech/YAFI) | 1.0 |
-| [framework-tool-tui](https://github.com/grouzen/framework-tool-tui) | 0.8.6 |
+| [framework-tool-tui](https://github.com/grouzen/framework-tool-tui) | 0.10.1 |
 | [framework-control](https://github.com/ozturkkl/framework-control) | 0.5.6 |
 
 **Set** means the tool can change the value, **Read** that it only shows it,
@@ -38,7 +38,7 @@ Every heading in the file appears here.
 | Charge limit | Set | Set | Set, with a minimum | Set | Set |
 | Charge speed | Set | Set | — | — | Set |
 | Charger and its port | Read | Read | — | Read, per port | Read, without the port |
-| Battery charge and flow | Read | Read | Read | Read | Read, with a week's history |
+| Battery charge and flow | Read | Read | Read | Read, with a graph since it was opened | Read, with a week's history |
 | Battery health | Read, with cell voltages and temperature | Read, with cell voltages and temperature | Read | Read | Read |
 | What limits the charge rate | Read, on the Laptop 13 Pro | — | — | — | — |
 | Battery extender | Read | — | Set | — | — |
@@ -47,8 +47,8 @@ Every heading in the file appears here.
 
 | | frameguin | framework_tool | YAFI | framework-tool-tui | framework-control |
 |---|---|---|---|---|---|
-| Temperatures | Read | Read | Read | — | Read |
-| Fan speed | Read | Read | Read, the first fan only | Read | Read |
+| Temperatures | Read | Read | Read | Read, with a graph since it was opened | Read |
+| Fan speed | Read | Read | Read, the first fan only | Read, with a graph since it was opened | Read |
 | Fixed fan duty | — | Set, or a fixed RPM | Set, or a fixed RPM | — | Set |
 | Fan curve | Set, by a shape or point by point, as a target speed | — | — | — | Set |
 | EC thermal thresholds | Read; set where the fan starts, by a preset or in degrees | Set | Set, fan off and fan max only | — | — |
@@ -73,7 +73,7 @@ Every heading in the file appears here.
 
 | | frameguin | framework_tool | YAFI | framework-tool-tui | framework-control |
 |---|---|---|---|---|---|
-| Power button LED | Set: levels, a percentage, off | Set: levels and a percentage, not off | Set: levels, and off among the other EC LEDs | Set: a percentage down to 5%, not off | — |
+| Power button LED | Set: levels, a percentage, off | Set: levels and a percentage, not off | Set: levels, and off among the other EC LEDs | Set: a percentage down to 5%, or three levels on older firmware, not off | — |
 | Power button blink for a fingerprint | Set | — | — | — | — |
 | Charging LED off | Set | — | Set, with its color | — | — |
 | Other EC LEDs | — | — | Set, write only | — | — |

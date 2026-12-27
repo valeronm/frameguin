@@ -7,9 +7,10 @@ running terminal commands as root.
 [**Install**](#install) · [**Latest release**](https://github.com/valeronm/frameguin/releases/latest) · [**Report a bug**](https://github.com/valeronm/frameguin/issues)
 
 <p align="center">
-  <img src="docs/screenshots/power.png" alt="The Frameguin window on its Power tab: the charger and battery, and the charge limit and charge speed" width="30%">
-  <img src="docs/screenshots/input.png" alt="The Input tab: the touchpad's haptic intensity and click force, and the touchscreen switch" width="30%">
-  <img src="docs/screenshots/lights.png" alt="The Lights tab: the power button LED's level, and the charging LED's lit side and switch" width="30%">
+  <img src="docs/screenshots/power.png" alt="The Frameguin window on its Power tab: the charger and battery, and the charge limit and charge speed" width="23%">
+  <img src="docs/screenshots/fans.png" alt="The Fans tab: the temperature and fan speed, and a Frameguin fan curve with its shape and the editor it is drawn in" width="23%">
+  <img src="docs/screenshots/input.png" alt="The Input tab: the touchpad's haptic intensity and click force, and the touchscreen switch" width="23%">
+  <img src="docs/screenshots/lights.png" alt="The Lights tab: the power button LED's level and fingerprint indicator, and the charging LED's lit side and switch" width="23%">
 </p>
 
 ## What it does
@@ -53,7 +54,7 @@ after a new login. Until you move it, a click on the icon opens it next to the
 icon.
 
 <p align="center">
-  <img src="docs/screenshots/tray.png" alt="The Frameguin tray menu: the charger and battery, the charge limit and charge speed, and the touchscreen" width="280">
+  <img src="docs/screenshots/tray.png" alt="The Frameguin tray menu: the charger and battery, the charge limit and charge speed, the fan, and the touchscreen" width="280">
 </p>
 
 > **After a restart or sleep:** Firmware resets the charge limit and power
