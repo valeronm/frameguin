@@ -39,6 +39,9 @@ pub trait Frameguin {
     /// The machine the daemon runs on; fixed for its run.
     async fn get_board(&self) -> zbus::Result<Board>;
     async fn get_build(&self) -> zbus::Result<(String, String)>;
+    /// Whether fprintd is installed, asked of the bus on every call and
+    /// without starting it.
+    async fn get_fingerprint_service_installed(&self) -> zbus::Result<bool>;
     /// Whether the daemon writes back what each control was last set to
     /// after a boot or a resume.
     async fn get_restore(&self) -> zbus::Result<bool>;

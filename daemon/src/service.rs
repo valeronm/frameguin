@@ -11,7 +11,7 @@ use zbus_polkit::policykit1::{AuthorityProxy, CheckAuthorizationFlags, Subject};
 
 const POLKIT_ACTION: &str = "io.github.valeronm.frameguin.manage";
 
-fn internal_err(e: impl std::fmt::Display) -> fdo::Error {
+pub(crate) fn internal_err(e: impl std::fmt::Display) -> fdo::Error {
     fdo::Error::Failed(e.to_string())
 }
 

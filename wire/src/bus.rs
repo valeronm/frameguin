@@ -1,15 +1,15 @@
 //! Every control trait answered by a call on the daemon — a device's on the
-//! interface for that device, the board's on the root interface — over one
-//! connection the caller dialled.
+//! interface for that device, the board's and the fingerprint service's on the
+//! root interface — over one connection the caller dialled.
 
 use frameguin_contract::{
     Attached, BatteryCondition, BatteryControl, BatteryFeature, BatteryInfo, Board, BoardControl,
     ChargeCurrentLimit, ChargeLimiter, ChargingLedControl, ChargingLedFeature, ChargingLedSide,
     ChassisControl, ChassisFeature, ChassisState, ClickForce, CurveSetting, DeckMode, DeckState,
-    DeviceResult, EcLog, EcLogControl, ExtenderState, FanCurve, FanDuty, PortSet, PortState,
-    PortsControl, PowerLedControl, PowerLedFeature, PowerLedLevel, PrivacyState,
-    PrivacySwitchesControl, ThermalControl, ThermalFeature, ThermalLayout, ThermalState,
-    Thresholds, Throttle, TouchpadControl, TouchscreenControl, UsbControl,
+    DeviceResult, EcLog, EcLogControl, ExtenderState, FanCurve, FanDuty, FingerprintServiceControl,
+    PortSet, PortState, PortsControl, PowerLedControl, PowerLedFeature, PowerLedLevel,
+    PrivacyState, PrivacySwitchesControl, ThermalControl, ThermalFeature, ThermalLayout,
+    ThermalState, Thresholds, Throttle, TouchpadControl, TouchscreenControl, UsbControl,
 };
 
 use crate::{FrameguinProxy, Proxies, from_bus_error, proxy};
@@ -19,8 +19,7 @@ async fn call<T>(reply: impl Future<Output = zbus::Result<T>>) -> DeviceResult<T
 }
 
 pub struct Bus {
-    /// The root interface, for what belongs to no device: the board, the
-    /// inventory, the daemon's build, and the restore switch.
+    /// The root interface, for what belongs to no device.
     pub frameguin: FrameguinProxy<'static>,
     devices: Proxies,
 }
@@ -44,6 +43,12 @@ impl Bus {
 impl BoardControl for Bus {
     async fn board(&self) -> DeviceResult<Board> {
         call(self.frameguin.get_board()).await
+    }
+}
+
+impl FingerprintServiceControl for Bus {
+    async fn fingerprint_service_installed(&self) -> DeviceResult<bool> {
+        call(self.frameguin.get_fingerprint_service_installed()).await
     }
 }
 

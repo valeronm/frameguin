@@ -1,5 +1,5 @@
-//! The power button LED's levels: the order a front end lists them in, and
-//! the words for each one.
+//! The words for the power button LED's levels and for its blink, and the
+//! order a front end lists the levels in.
 
 use frameguin_contract::PowerLedLevel;
 
@@ -96,12 +96,27 @@ fn level_label(level: PowerLedLevel) -> &'static str {
     }
 }
 
+#[must_use]
+pub fn blink_subtitle(service_missing: bool) -> &'static str {
+    if service_missing {
+        "Needs fprintd, which isn't installed"
+    } else {
+        "LED blinks on fingerprint requests"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use frameguin_contract::PowerLedLevel;
 
-    use super::{LevelRows, rank};
+    use super::{LevelRows, blink_subtitle, rank};
     use crate::rows::Custom;
+
+    #[test]
+    fn a_blink_without_its_service_says_what_it_needs() {
+        assert_eq!(blink_subtitle(true), "Needs fprintd, which isn't installed");
+        assert_eq!(blink_subtitle(false), "LED blinks on fingerprint requests");
+    }
 
     #[test]
     fn levels_are_listed_in_rank_order_whatever_order_they_are_offered_in() {

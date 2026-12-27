@@ -7,10 +7,11 @@ use frameguin_contract::{
     ChargeCurrentLimit, ChargeFlow, ChargeLimiter, ChargingLedControl, ChargingLedFeature,
     ChargingLedSide, ChassisControl, ChassisFeature, ChassisState, ClickForce, CurveSetting,
     DeckMode, DeckState, DeviceError, DeviceResult, EcLog, EcLogControl, ExtenderStage,
-    ExtenderState, Fan, FanCurve, FanDuty, NO_CHARGE_LIMIT, PortSet, PortState, PortsControl,
-    PowerLedControl, PowerLedFeature, PowerLedLevel, PrivacyState, PrivacySwitchesControl, Sensor,
-    SensorReading, Temperature, ThermalControl, ThermalFeature, ThermalLayout, ThermalState,
-    Thresholds, Throttle, ThrottleSource, TouchpadControl, TouchscreenControl, UsbControl,
+    ExtenderState, Fan, FanCurve, FanDuty, FingerprintServiceControl, NO_CHARGE_LIMIT, PortSet,
+    PortState, PortsControl, PowerLedControl, PowerLedFeature, PowerLedLevel, PrivacyState,
+    PrivacySwitchesControl, Sensor, SensorReading, Temperature, ThermalControl, ThermalFeature,
+    ThermalLayout, ThermalState, Thresholds, Throttle, ThrottleSource, TouchpadControl,
+    TouchscreenControl, UsbControl,
 };
 
 use crate::fixtures::card;
@@ -76,8 +77,7 @@ pub(crate) fn absent() -> DeviceError {
 
 /// A machine of every column, each answering as its own fault says and
 /// remembering what it was written. The one stub implementing every control
-/// trait: detecting the set at once asks for that, and a control asks only
-/// its own column.
+/// trait: detecting the set at once asks for that.
 pub(crate) struct Machine {
     pub(crate) board: Fault,
     pub(crate) battery: Fault,
@@ -109,6 +109,8 @@ pub(crate) struct Machine {
     pub(crate) percent: Cell<u8>,
     pub(crate) level: Cell<PowerLedLevel>,
     pub(crate) blink: Cell<bool>,
+    pub(crate) fingerprint_service: Fault,
+    pub(crate) fingerprint_service_installed: Cell<bool>,
     pub(crate) lit: Cell<bool>,
 }
 
@@ -147,6 +149,8 @@ impl Default for Machine {
             percent: Cell::new(55),
             level: Cell::new(PowerLedLevel::High),
             blink: Cell::new(false),
+            fingerprint_service: Fault::default(),
+            fingerprint_service_installed: Cell::new(true),
             lit: Cell::new(true),
         }
     }
@@ -178,6 +182,13 @@ impl Machine {
 impl BoardControl for Machine {
     async fn board(&self) -> DeviceResult<Board> {
         self.board.read(Board::default())
+    }
+}
+
+impl FingerprintServiceControl for Machine {
+    async fn fingerprint_service_installed(&self) -> DeviceResult<bool> {
+        self.fingerprint_service
+            .read(self.fingerprint_service_installed.get())
     }
 }
 

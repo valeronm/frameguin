@@ -18,7 +18,7 @@ use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue};
 use zbus::{MatchRule, Message};
 
 /// fprintd's name, which only root may own under its bus policy.
-const SERVICE: &str = "net.reactivated.Fprint";
+pub const SERVICE: &str = "net.reactivated.Fprint";
 const MANAGER: &str = "/net/reactivated/Fprint/Manager";
 const MANAGER_INTERFACE: &str = "net.reactivated.Fprint.Manager";
 const READERS: &str = "/net/reactivated/Fprint/Device";
@@ -34,6 +34,15 @@ const IDLE: Duration = Duration::from_secs(2);
 
 /// How long a connection the bus refused or closed waits before the next.
 const RETRY: Duration = Duration::from_secs(30);
+
+/// Whether the bus could start fprintd, or has it running already. Neither
+/// question starts it.
+pub(crate) async fn installed(conn: &zbus::Connection) -> zbus::Result<bool> {
+    let bus = zbus::fdo::DBusProxy::new(conn).await?;
+    let activatable = bus.list_activatable_names().await?;
+    Ok(activatable.iter().any(|name| name.as_str() == SERVICE)
+        || bus.name_has_owner(BusName::try_from(SERVICE)?).await?)
+}
 
 /// Drives `blink` on a thread of its own — every phase is a host command
 /// that blocks, and the bus's executor must not wait on one — and listens

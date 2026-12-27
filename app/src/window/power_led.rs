@@ -7,14 +7,16 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use frameguin_contract::{PowerLedFeature, PowerLedLevel};
-use frameguin_model::control::power_led::{self, MIN_POWER_LED_BRIGHTNESS, Snapshot};
-use frameguin_modelview::power_led::LevelRows;
+use frameguin_model::control::power_led::{
+    self, FingerprintBlink, MIN_POWER_LED_BRIGHTNESS, Snapshot,
+};
+use frameguin_modelview::power_led::{LevelRows, blink_subtitle};
 use frameguin_modelview::rows::Custom;
 use frameguin_wire::Bus;
 use gtk4 as gtk;
 
 use crate::confirm::TurnOff;
-use crate::synced::{connect_combo, connect_switch, show_switch, string_list};
+use crate::synced::{Switch, connect_combo, connect_switch, string_list};
 use crate::window::Ui;
 use crate::window::widgets::{
     SliderWrites, build_scale, connect_slider_writes, reveal_under, scale_percent, select_row,
@@ -55,7 +57,7 @@ impl Group {
         widget.add(&custom_row);
         let blink = adw::SwitchRow::builder()
             .title("Fingerprint indicator")
-            .subtitle("LED blinks on fingerprint requests")
+            .subtitle(blink_subtitle(false))
             .sensitive(false)
             .visible(false)
             .build();
@@ -97,9 +99,18 @@ impl Group {
             return;
         }
         match control.fingerprint_blink().await {
-            Ok(enabled) => show_switch(&ui.guard, &self.blink, enabled),
+            Ok(blink) => self.show_blink(ui, blink),
             Err(e) => ui.toast_error("Reading the fingerprint indicator", e),
         }
+    }
+
+    fn show_blink(&self, ui: &Ui, blink: FingerprintBlink) {
+        ui.guard.sync_unasked(&self.blink, || {
+            self.blink.show_active(blink.enabled);
+            self.blink.set_sensitive(blink.switchable());
+            self.blink
+                .set_subtitle(blink_subtitle(blink.service_missing));
+        });
     }
 
     /// Moves the widgets onto the snapshot without their handlers writing it
@@ -130,9 +141,8 @@ impl Group {
     }
 
     pub(crate) fn connect(&self, ui: &Rc<Ui>, control: &Rc<PowerLed>) {
-        // Put back on a refusal, its prior value being its negation: left
-        // standing, a switch claiming the button will blink is believed
-        // until a prompt goes unnoticed.
+        // A switch left claiming the button will blink is believed until a
+        // prompt goes unnoticed.
         connect_switch(
             &ui.guard,
             ui,
@@ -146,7 +156,8 @@ impl Group {
                         !enabled
                     }
                 };
-                show_switch(&ui.guard, &ui.power_led.blink, standing);
+                let blink = control.fingerprint_blink_at(standing).await;
+                ui.power_led.show_blink(&ui, blink);
             },
         );
 

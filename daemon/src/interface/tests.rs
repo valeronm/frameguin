@@ -38,6 +38,7 @@ use frameguin_wire::{FrameguinProxy, Proxies, from_bus_error, proxy};
 use futures_lite::future::{block_on, or};
 use zbus::{Connection, Guid, connection};
 
+use crate::fingerprint::SERVICE;
 use crate::root::Daemon;
 use crate::service::Service;
 
@@ -580,6 +581,64 @@ fn the_root_interface_answers_the_board_the_inventory_and_the_build() {
 /// The root proxy on the same connection as the device proxies.
 async fn root(p: &Proxies) -> FrameguinProxy<'static> {
     proxy(p.battery.inner().connection()).await.unwrap()
+}
+
+struct BusDriver {
+    activatable: Option<Vec<&'static str>>,
+    owned: Option<Vec<&'static str>>,
+}
+
+#[zbus::interface(name = "org.freedesktop.DBus")]
+impl BusDriver {
+    fn list_activatable_names(&self) -> zbus::fdo::Result<Vec<&'static str>> {
+        self.activatable.clone().ok_or_else(refused)
+    }
+
+    fn name_has_owner(&self, name: &str) -> zbus::fdo::Result<bool> {
+        let owned = self.owned.as_ref().ok_or_else(refused)?;
+        Ok(owned.contains(&name))
+    }
+}
+
+fn refused() -> zbus::fdo::Error {
+    zbus::fdo::Error::Failed("refused".into())
+}
+
+fn fingerprint_service_installed(driver: BusDriver) -> zbus::Result<bool> {
+    serve(true).run(|p| async move {
+        let conn = p.battery.inner().connection().clone();
+        conn.object_server()
+            .at("/org/freedesktop/DBus", driver)
+            .await
+            .unwrap();
+        root(&p).await.get_fingerprint_service_installed().await
+    })
+}
+
+#[test]
+fn fprintd_is_installed_where_the_bus_can_start_it_or_has_it_running() {
+    let answers = [
+        (Some(vec![SERVICE]), Some(vec![]), true),
+        (Some(vec![]), Some(vec![SERVICE]), true),
+        (Some(vec!["org.example.Other"]), Some(vec![]), false),
+    ];
+    for (activatable, owned, installed) in answers {
+        let driver = BusDriver { activatable, owned };
+        assert_eq!(fingerprint_service_installed(driver).unwrap(), installed);
+    }
+}
+
+#[test]
+fn a_bus_that_does_not_answer_is_no_evidence_that_fprintd_is_missing() {
+    let answers = [
+        (None, Some(vec![SERVICE]), None),
+        (Some(vec![SERVICE]), None, Some(true)),
+        (Some(vec![]), None, None),
+    ];
+    for (activatable, owned, installed) in answers {
+        let driver = BusDriver { activatable, owned };
+        assert_eq!(fingerprint_service_installed(driver).ok(), installed);
+    }
 }
 
 #[test]

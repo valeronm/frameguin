@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use frameguin_daemon::{curve, root};
+use frameguin_daemon::{curve, fingerprint, root};
 use frameguin_hardware::device::thermal::Thermal;
 use zbus::Connection;
 
@@ -60,16 +60,19 @@ struct Args {
     board: String,
     authorized: bool,
     refusing_writes: bool,
+    fprintd: bool,
 }
 
 fn parse(args: impl Iterator<Item = String>) -> Option<Args> {
     let mut board = None;
     let mut authorized = true;
     let mut refusing_writes = false;
+    let mut fprintd = true;
     for arg in args {
         match arg.as_str() {
             "--deny" => authorized = false,
             "--refuse-writes" => refusing_writes = true,
+            "--no-fprintd" => fprintd = false,
             name if !name.starts_with('-') && board.is_none() => board = Some(arg),
             _ => return None,
         }
@@ -78,13 +81,15 @@ fn parse(args: impl Iterator<Item = String>) -> Option<Args> {
         board: board?,
         authorized,
         refusing_writes,
+        fprintd,
     })
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: frameguin-fake-daemon <board> [--deny] [--refuse-writes]");
+    eprintln!("usage: frameguin-fake-daemon <board> [--deny] [--refuse-writes] [--no-fprintd]");
     eprintln!("  --deny            polkit refuses every write");
     eprintln!("  --refuse-writes   the hardware refuses every write it can");
+    eprintln!("  --no-fprintd      fprintd is not installed");
     eprintln!("boards:");
     for name in profile::names() {
         eprintln!("  {name}");
@@ -124,6 +129,11 @@ fn main() -> ExitCode {
         // A bus that already has a polkit refuses this name, which is what
         // keeps the fake off a real system bus.
         conn.request_name(POLKIT_NAME).await?;
+        // The daemon asks only whether fprintd is there, so its name needs nothing
+        // answering on it.
+        if args.fprintd {
+            conn.request_name(fingerprint::SERVICE).await?;
+        }
         root::serve(&conn, last_used, detected).await?;
         Ok::<_, zbus::Error>(conn)
     });

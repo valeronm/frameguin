@@ -50,8 +50,9 @@ One meaning per word, and each word names one place in the tree.
   `Served<Device>`. `daemon/src/interface/<name>.rs`. The root interface,
   for what belongs to no device, is `Daemon`'s own.
 - **Bus** — the implementation of every control trait over the daemon's
-  interfaces, and of `BoardControl` over its root interface, each operation
-  a call on the daemon. `wire/src/bus.rs`, `Bus`.
+  interfaces, and of `BoardControl` and `FingerprintServiceControl` over its
+  root interface, each operation a call on the daemon. `wire/src/bus.rs`,
+  `Bus`.
 - **Daemon**, on the app side — its end of the daemon: the connection and
   the controls detection registered, with the board they run on, dialled
   and asked for on first use.
@@ -139,7 +140,7 @@ included.
 | Layer | Crate | Links | Owns | Must not know | Tested against |
 |---|---|---|---|---|---|
 | Groups, tray | `app` | GTK, libadwaita, ksni, `model`, `modelview` | Widgets, toasts, the sync guard, timers, the tray thread's copy of each value | Which daemon operation a command becomes; any preset's value | Kept thin; the widgets not at all, a pure function beside them in place |
-| Client controls | `model` | `contract` | One object per control: its read, and what a read leaves that its presets derive from; its commands | GTK, the bus, another control's trait | A stub of the control trait |
+| Client controls | `model` | `contract` | One object per control: its read, and what a read leaves that its presets derive from; its commands | GTK, the bus, another device's control trait | A stub of the control trait |
 | Words and presets | `modelview` | `model`, `contract` | Every word for a value, the preset tables with their rows, the names for `model`'s curated facts, where a reading's marks sit along its line, the catalog of what a part is sold as | GTK, the bus | Plain unit tests over fixture values |
 | Control traits | `contract` | serde, zvariant | One trait per device, one async fn per operation; the values they carry and the encoding those cross the bus in; `DeviceError` | How an operation is reached; the bus | Its own encodings, round-tripped |
 | Bus | `wire`, `daemon` | zbus, polkit | One proxy per interface, `Bus` implementing the traits over them, and how `DeviceError` crosses (`wire`); `Served<Device>`, authorizing every write attempt before anything else (`daemon`) | Anything that touches hardware (`wire`); which EC command a role sends (`daemon`) | Its own `wire` proxies over a socket pair, the devices on the same stubs |
@@ -213,7 +214,10 @@ own policy, switched by a setting in its state file, so it runs only while
 the daemon does: `daemon/src/fingerprint.rs` listens to fprintd on a
 connection of its own and drives the device's `Blink` on a thread,
 stamping the idle clock while the switch is on so the daemon does not exit
-from under it. When a run starts, lights and ends is
+from under it. Whether fprintd is installed is asked of the bus each time
+the window shows the switch, on a load and after a write, a feature being
+fixed for the daemon's run where a package is not. When a run starts,
+lights and ends is
 `hardware/src/blink.rs`'s, apart from the device so the schedule is tested
 without an LED or a clock; who the LED is handed back to is the device's,
 under the same lock as its setters. `daemon/src/stop.rs` takes the stop
@@ -354,7 +358,8 @@ one), which an unregistered interface answers with
 list: presence is the interface being on the bus, and the features a device
 offers beyond presence travel on its own interface. The root interface
 carries only what belongs to no device — the board, the inventory, the
-daemon's build, and the restore switch with the `Restore` call that
+daemon's build, whether fprintd is installed, and the restore switch with
+the `Restore` call that
 `frameguin-restore.service` makes after a boot and a resume, and the
 `PrepareSleep` call `frameguin-sleep.service` makes before a sleep,
 which ends a blink and pauses a curve.

@@ -4,7 +4,10 @@
 
 use std::rc::Rc;
 
-use frameguin_contract::{DeviceResult as Result, PowerLedControl, PowerLedFeature, PowerLedLevel};
+use frameguin_contract::{
+    DeviceResult as Result, FingerprintServiceControl, PowerLedControl, PowerLedFeature,
+    PowerLedLevel,
+};
 
 use super::present;
 
@@ -19,13 +22,28 @@ pub struct Snapshot {
     pub level: PowerLedLevel,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FingerprintBlink {
+    pub enabled: bool,
+    /// False also where the service could not be asked about.
+    pub service_missing: bool,
+}
+
+impl FingerprintBlink {
+    /// A switch already on can still be turned off without the service.
+    #[must_use]
+    pub fn switchable(self) -> bool {
+        self.enabled || !self.service_missing
+    }
+}
+
 pub struct PowerLed<C> {
     control: Rc<C>,
     levels: Vec<PowerLedLevel>,
     features: Vec<PowerLedFeature>,
 }
 
-impl<C: PowerLedControl> PowerLed<C> {
+impl<C: PowerLedControl + FingerprintServiceControl> PowerLed<C> {
     /// `levels` is every level the device has, in the order it answered.
     pub fn new(control: Rc<C>, levels: Vec<PowerLedLevel>, features: Vec<PowerLedFeature>) -> Self {
         Self {
@@ -50,8 +68,20 @@ impl<C: PowerLedControl> PowerLed<C> {
         self.features.contains(&feature)
     }
 
-    pub async fn fingerprint_blink(&self) -> Result<bool> {
-        self.control.fingerprint_blink().await
+    pub async fn fingerprint_blink(&self) -> Result<FingerprintBlink> {
+        let enabled = self.control.fingerprint_blink().await?;
+        Ok(self.fingerprint_blink_at(enabled).await)
+    }
+
+    /// Takes `enabled` as where the switch stands, without reading it.
+    pub async fn fingerprint_blink_at(&self, enabled: bool) -> FingerprintBlink {
+        FingerprintBlink {
+            enabled,
+            service_missing: matches!(
+                self.control.fingerprint_service_installed().await,
+                Ok(false)
+            ),
+        }
     }
 
     pub async fn set_fingerprint_blink(&self, enabled: bool) -> Result<()> {
@@ -80,9 +110,11 @@ impl<C: PowerLedControl> PowerLed<C> {
 
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
+
     use frameguin_contract::{DeviceError, PowerLedFeature, PowerLedLevel};
 
-    use super::{PowerLed, Snapshot};
+    use super::{FingerprintBlink, PowerLed, Snapshot};
     use crate::testing::{Machine, absent, ready};
 
     #[test]
@@ -96,15 +128,64 @@ mod tests {
     fn the_blink_switch_reaches_the_hardware_and_a_refusal_leaves_it() {
         let machine = Machine::new();
         let led = ready(PowerLed::detect(&machine)).unwrap().unwrap();
-        assert_eq!(ready(led.fingerprint_blink()), Ok(false));
+        assert!(!ready(led.fingerprint_blink()).unwrap().enabled);
         ready(led.set_fingerprint_blink(true)).unwrap();
-        assert_eq!(ready(led.fingerprint_blink()), Ok(true));
+        assert!(ready(led.fingerprint_blink()).unwrap().enabled);
         machine.power_led.refuse();
         assert_eq!(
             ready(led.set_fingerprint_blink(false)),
             Err(DeviceError::AccessDenied("not authorized".into()))
         );
         assert!(machine.blink.get());
+    }
+
+    fn blink(machine: &Rc<Machine>) -> FingerprintBlink {
+        let led = ready(PowerLed::detect(machine)).unwrap().unwrap();
+        ready(led.fingerprint_blink()).unwrap()
+    }
+
+    #[test]
+    fn a_blink_with_its_service_installed_can_be_switched_either_way() {
+        let machine = Machine::new();
+        for enabled in [false, true] {
+            machine.blink.set(enabled);
+            let blink = blink(&machine);
+            assert!(!blink.service_missing);
+            assert!(blink.switchable());
+        }
+    }
+
+    #[test]
+    fn a_blink_without_its_service_can_only_be_switched_off() {
+        let machine = Machine::new();
+        machine.fingerprint_service_installed.set(false);
+        machine.blink.set(true);
+        assert!(blink(&machine).service_missing);
+        assert!(blink(&machine).switchable());
+        machine.blink.set(false);
+        assert!(blink(&machine).service_missing);
+        assert!(!blink(&machine).switchable());
+    }
+
+    #[test]
+    fn a_service_installed_later_makes_the_blink_switchable_again() {
+        let machine = Machine::new();
+        machine.fingerprint_service_installed.set(false);
+        let led = ready(PowerLed::detect(&machine)).unwrap().unwrap();
+        assert!(!ready(led.fingerprint_blink()).unwrap().switchable());
+        machine.fingerprint_service_installed.set(true);
+        assert!(ready(led.fingerprint_blink()).unwrap().switchable());
+    }
+
+    #[test]
+    fn a_service_that_cannot_be_asked_about_is_not_missing() {
+        let machine = Machine::new();
+        machine.fingerprint_service_installed.set(false);
+        machine
+            .fingerprint_service
+            .fail(DeviceError::Failed("no reply".into()));
+        assert!(!blink(&machine).service_missing);
+        assert!(blink(&machine).switchable());
     }
 
     #[test]

@@ -16,8 +16,8 @@ use std::rc::Rc;
 
 use frameguin_contract::{
     BatteryControl, Board, BoardControl, ChargingLedControl, ChassisControl, DeviceError,
-    DeviceResult, EcLogControl, PortsControl, PowerLedControl, PrivacySwitchesControl,
-    ThermalControl, TouchpadControl, TouchscreenControl, UsbControl,
+    DeviceResult, EcLogControl, FingerprintServiceControl, PortsControl, PowerLedControl,
+    PrivacySwitchesControl, ThermalControl, TouchpadControl, TouchscreenControl, UsbControl,
 };
 
 /// Whether a device is there, decided by the device's own path: a read the
@@ -52,6 +52,7 @@ pub struct Controls<C> {
 
 impl<
     C: BoardControl
+        + FingerprintServiceControl
         + BatteryControl
         + TouchpadControl
         + TouchscreenControl

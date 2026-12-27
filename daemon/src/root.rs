@@ -13,8 +13,9 @@ use zbus::object_server::ObjectServer;
 use zbus::{Connection, fdo, interface};
 use zbus_polkit::policykit1::AuthorityProxy;
 
+use crate::fingerprint;
 use crate::interface::{self, Op};
-use crate::service::Service;
+use crate::service::{Service, internal_err};
 
 pub(crate) struct Daemon {
     pub(crate) service: Arc<Service>,
@@ -107,6 +108,17 @@ impl Daemon {
         self.service.touch();
         let exe = std::fs::read_link("/proc/self/exe").unwrap_or_else(|_| "unknown".into());
         (frameguin_wire::version(), exe.display().to_string())
+    }
+
+    async fn get_fingerprint_service_installed(
+        &self,
+        #[zbus(connection)] conn: &Connection,
+    ) -> fdo::Result<bool> {
+        self.service.touch();
+        fingerprint::installed(conn)
+            .await
+            .inspect_err(|e| eprintln!("could not tell whether fprintd is installed: {e}"))
+            .map_err(internal_err)
     }
 }
 

@@ -3,7 +3,8 @@
 //! device, which touches the machine; `frameguin_wire`'s `Bus`, which calls
 //! the daemon over the bus; and a test's stub. A device holds only its own trait, so a stub
 //! implements one and a device cannot reach past its column. `BoardControl`
-//! is no device's: it answers which machine the devices are on.
+//! and `FingerprintServiceControl` are no device's: they answer which machine
+//! the devices are on and what its system has installed.
 //!
 //! `async` for the bus, where every call is; the direct implementation never
 //! pends. No `Send` bound — the app's implementor lives on one thread — and
@@ -22,6 +23,12 @@ use crate::vocabulary::{
 /// The machine every device is on; fixed for the implementor's run.
 pub trait BoardControl {
     async fn board(&self) -> DeviceResult<Board>;
+}
+
+/// fprintd can be installed or removed at any time, so an answer holds only for
+/// the moment it was given.
+pub trait FingerprintServiceControl {
+    async fn fingerprint_service_installed(&self) -> DeviceResult<bool>;
 }
 
 pub trait TouchpadControl {
