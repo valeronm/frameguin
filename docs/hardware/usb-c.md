@@ -533,6 +533,7 @@ Who writes it:
 | UCSI through each of those writes | the partner, and its `ucsi-source-psy` supply's status and current, unchanged from before the first |
 | Laptop 13 Pro, nothing attached, one port's bit cleared, the mask polled every 50 ms | still enabled 18 ms after the write returned, disabled by 85 ms |
 | The same port's bit set again | enabled on the first read, 19 ms after |
+| A USB dongle attached, its port turned off and back on through the daemon, with waits from 0 to 1.5 s between the two | the dongle enumerates again without being unplugged, in all 26 cycles logged |
 | Laptop 13 Pro, a 100 W charger and a 90 W display supplying power on one controller's two ports, the machine charging from the charger, the charger's bit cleared | the machine stops charging and does not move to the display's supply |
 
 - Consequence: each bit switches its own connector, so a single port of a
