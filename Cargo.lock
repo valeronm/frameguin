@@ -636,6 +636,7 @@ dependencies = [
  "libadwaita",
  "pangocairo",
  "serde",
+ "tempfile",
  "zbus",
 ]
 
@@ -657,6 +658,7 @@ dependencies = [
  "frameguin-wire",
  "futures-lite",
  "nix",
+ "tempfile",
  "zbus",
  "zbus_polkit",
 ]

@@ -30,3 +30,4 @@ glib-build-tools = "0.22.8"
 
 [dev-dependencies]
 frameguin-model = { workspace = true, features = ["testing"] }
+tempfile = { workspace = true }

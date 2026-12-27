@@ -160,24 +160,24 @@ impl Confirmations {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-    use std::fs;
-    use std::path::PathBuf;
     use std::rc::Rc;
+
+    use tempfile::TempDir;
 
     use super::{Confirmations, TurnOff};
     use crate::settings::Settings;
 
-    struct Config(PathBuf);
+    struct Config(TempDir);
 
     impl Config {
-        fn new(test: &str) -> Self {
-            let directory =
-                std::env::temp_dir().join(format!("frameguin-{}-{test}", std::process::id()));
-            Self(directory)
+        fn new() -> Self {
+            Self(tempfile::tempdir().unwrap())
         }
 
         fn settings(&self) -> Rc<Settings> {
-            Rc::new(Settings::at(self.0.join("frameguin/preferences.ini")))
+            Rc::new(Settings::at(
+                self.0.path().join("frameguin/preferences.ini"),
+            ))
         }
 
         fn load(&self) -> Confirmations {
@@ -185,15 +185,9 @@ mod tests {
         }
     }
 
-    impl Drop for Config {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
     #[test]
     fn a_question_hidden_stays_hidden_in_the_next_run_and_alone() {
-        let config = Config::new("hide");
+        let config = Config::new();
         config.load().hide(TurnOff::ChargingLed).unwrap();
         let next = config.load();
         assert!(next.hidden(TurnOff::ChargingLed));
@@ -205,7 +199,7 @@ mod tests {
 
     #[test]
     fn a_reset_has_every_question_asked_again() {
-        let config = Config::new("reset");
+        let config = Config::new();
         let first = config.load();
         first.hide(TurnOff::Port).unwrap();
         first.hide(TurnOff::Deck(None)).unwrap();
@@ -219,7 +213,7 @@ mod tests {
 
     #[test]
     fn a_watcher_hears_whether_anything_is_hidden() {
-        let config = Config::new("watch");
+        let config = Config::new();
         let confirmations = config.load();
         let heard = Rc::new(Cell::new(None));
         let hearing = heard.clone();
@@ -233,7 +227,7 @@ mod tests {
 
     #[test]
     fn hiding_a_question_keeps_the_tray_icon_chosen_beside_it() {
-        let config = Config::new("shared");
+        let config = Config::new();
         let settings = config.settings();
         let confirmations = Confirmations::new(settings.clone());
         settings.set_colored_tray_icon(true).unwrap();

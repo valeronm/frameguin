@@ -12,6 +12,7 @@ frameguin-model = { path = "model" }
 frameguin-modelview = { path = "modelview" }
 frameguin-wire = { path = "wire" }
 serde = { version = "1", features = ["derive"] }
+tempfile = "3"
 zbus = "5.19.0"
 # The version zbus encodes with, so the contract's types implement the `Type`
 # it looks for. `option-as-array` carries an `Option` over D-Bus, which has no

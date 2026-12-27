@@ -182,14 +182,9 @@ mod tests {
 
     #[test]
     fn a_pet_sends_the_keep_alive_to_a_path() {
-        let path = std::env::temp_dir().join(format!(
-            "frameguin-watchdog-test-{}.sock",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_file(&path);
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("notify");
         let listener = UnixDatagram::bind(&path).unwrap();
-        let got = received(&listener, path.as_os_str());
-        std::fs::remove_file(&path).unwrap();
-        assert_eq!(got, KEEP_ALIVE);
+        assert_eq!(received(&listener, path.as_os_str()), KEEP_ALIVE);
     }
 }

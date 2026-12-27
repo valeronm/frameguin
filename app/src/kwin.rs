@@ -215,15 +215,12 @@ impl Saved {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::{Saved, Spot};
 
     #[test]
     fn a_kept_spot_is_known_in_the_next_run() {
-        let directory =
-            std::env::temp_dir().join(format!("frameguin-window-{}", std::process::id()));
-        let path = directory.join("frameguin/window.ini");
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("frameguin/window.ini");
         let first = Saved::at(path.clone());
         assert_eq!(*first.spot.borrow(), None);
         let spot = Spot::parse("DP-3", "Desk", "12.5", "-3");
@@ -231,6 +228,5 @@ mod tests {
         let next = Saved::at(path);
         assert_eq!(*first.spot.borrow(), spot);
         assert_eq!(*next.spot.borrow(), spot);
-        let _ = fs::remove_dir_all(directory);
     }
 }

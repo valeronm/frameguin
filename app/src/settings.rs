@@ -53,40 +53,31 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
+    use tempfile::TempDir;
 
     use super::Settings;
 
-    struct Config(PathBuf);
+    struct Config(TempDir);
 
     impl Config {
-        fn new(test: &str) -> Self {
-            let directory = std::env::temp_dir()
-                .join(format!("frameguin-settings-{}-{test}", std::process::id()));
-            Self(directory)
+        fn new() -> Self {
+            Self(tempfile::tempdir().unwrap())
         }
 
         fn load(&self) -> Settings {
-            Settings::at(self.0.join("frameguin/preferences.ini"))
-        }
-    }
-
-    impl Drop for Config {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            Settings::at(self.0.path().join("frameguin/preferences.ini"))
         }
     }
 
     #[test]
     fn the_tray_icon_is_symbolic_until_chosen_otherwise() {
-        let config = Config::new("default");
+        let config = Config::new();
         assert!(!config.load().colored_tray_icon());
     }
 
     #[test]
     fn a_colored_tray_icon_holds_in_the_next_run() {
-        let config = Config::new("colored");
+        let config = Config::new();
         config.load().set_colored_tray_icon(true).unwrap();
         assert!(config.load().colored_tray_icon());
         config.load().set_colored_tray_icon(false).unwrap();

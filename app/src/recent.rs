@@ -155,30 +155,23 @@ mod tests {
     use std::path::PathBuf;
 
     use frameguin_contract::{CurvePoint, FanCurve};
+    use tempfile::TempDir;
 
     use super::{Kept, curve_from, spelled};
 
-    struct Config(PathBuf);
+    struct Config(TempDir);
 
     impl Config {
-        fn new(test: &str) -> Self {
-            let directory = std::env::temp_dir()
-                .join(format!("frameguin-recent-{}-{test}", std::process::id()));
-            Self(directory)
+        fn new() -> Self {
+            Self(tempfile::tempdir().unwrap())
         }
 
         fn path(&self) -> PathBuf {
-            self.0.join("frameguin/recent.ini")
+            self.0.path().join("frameguin/recent.ini")
         }
 
         fn load(&self) -> Kept {
             Kept::at(self.path())
-        }
-    }
-
-    impl Drop for Config {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
         }
     }
 
@@ -211,7 +204,7 @@ mod tests {
 
     #[test]
     fn what_was_kept_is_offered_in_the_next_run() {
-        let config = Config::new("next");
+        let config = Config::new();
         config.load().remember_curve(&own()).unwrap();
         config.load().remember_constant(55).unwrap();
         let kept = config.load().recent();
@@ -221,7 +214,7 @@ mod tests {
 
     #[test]
     fn a_speed_no_constant_has_is_dropped() {
-        let config = Config::new("speed");
+        let config = Config::new();
         fs::create_dir_all(config.path().parent().unwrap()).unwrap();
         for spelled in ["0", "101", "-5", "fast"] {
             fs::write(config.path(), format!("[fans]\nconstant={spelled}\n")).unwrap();
@@ -233,7 +226,7 @@ mod tests {
 
     #[test]
     fn a_curve_the_daemon_would_refuse_is_dropped() {
-        let config = Config::new("refused");
+        let config = Config::new();
         fs::create_dir_all(config.path().parent().unwrap()).unwrap();
         fs::write(config.path(), "[fans]\ncurve=40:0 110:100\n").unwrap();
         assert_eq!(*config.load().curve.borrow(), None);
