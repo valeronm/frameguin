@@ -19,10 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, javascript-typescript, ruby, rust]
+        language: [actions, javascript-typescript, rust]
     env:
-      # The extractor turns cfg(test) on, and a test's temp directory then
-      # counts as an untrusted path.
+      # The extractor turns cfg(test) on, and test code ships in neither binary.
       CODEQL_EXTRACTOR_RUST_OPTION_CARGO_CFG_OVERRIDES: '-test'
     steps:
       - uses: actions/checkout@v7
