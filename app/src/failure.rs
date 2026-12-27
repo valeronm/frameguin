@@ -1,6 +1,7 @@
 //! How a failed daemon call is told to whoever asked for it: the sentence
-//! both tellings open with, the toast a window or dialog shows, and the desktop
-//! notification a session with no window has instead.
+//! both tellings open with, the toast a window or dialog shows, the desktop
+//! notification a session with no window has instead, and the line either one
+//! leaves on stderr.
 //!
 //! A failure with no device behind it — a browser that would not open, a
 //! desktop entry that would not write — words itself where it happens: the
@@ -22,9 +23,16 @@ fn headline(attempt: &str) -> String {
     format!("{attempt} failed")
 }
 
+/// A toast and a notification both go away, and neither can be copied from.
+fn log(attempt: &str, error: &DeviceError) -> String {
+    let sentence = format!("{}: {error}", headline(attempt));
+    eprintln!("{sentence}");
+    sentence
+}
+
 /// A failed call, as a toast for the window or dialog that asked for it.
 pub(crate) fn toast(attempt: &str, error: impl Into<DeviceError>) -> adw::Toast {
-    adw::Toast::new(&format!("{}: {}", headline(attempt), error.into()))
+    adw::Toast::new(&log(attempt, &error.into()))
 }
 
 /// One id for every refusal, so a second replaces the first on the shell
@@ -52,8 +60,9 @@ impl Notifier {
     }
 
     /// A refused write, told from the tray: the desktop's notification, the
-    /// one channel a session with no window has.
+    /// one thing a session with no window can show.
     pub(crate) fn refused(&self, attempt: &str, error: &DeviceError) {
+        log(attempt, error);
         // An uninstalled build sends this into nothing: the shell delivers a
         // notification only for an app whose desktop file it can find.
         let notification = gio::Notification::new(&headline(attempt));

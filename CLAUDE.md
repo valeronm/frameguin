@@ -230,9 +230,10 @@ it and the non-obvious constraints.
   apart, `failure.rs` how a failed daemon call is told — the sentence both
   tellings open with, the toast a window or dialog shows, and the notification a
   session with no window sends instead, along with the withdrawal pending
-  against it. A failure with no device behind it words itself where it
-  happens, the `DeviceError` those take being what drops the D-Bus error
-  name and there being none to drop. `main.rs` keeps what has to know both
+  against it, and the line either one leaves on stderr. A failure with no
+  device behind it words itself where it happens, the `DeviceError` those
+  take being what drops the D-Bus error name and there being none to drop.
+  `main.rs` keeps what has to know both
   front-ends — the app id, the
   bus attachment, the lazily built window, the shared reading, and the tray
   event loop, exhaustive over `TrayEvent` so a new variant fails to build
