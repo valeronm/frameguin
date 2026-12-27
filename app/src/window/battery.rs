@@ -55,10 +55,8 @@ pub(crate) struct Group {
     state_row: adw::ActionRow,
     state_percent: gtk::Label,
     /// What is powering the machine, and which port it comes in on. Beside
-    /// the pack's own row because the two answer one question between them —
-    /// a pack discharging with a charger attached is a supply too weak to
-    /// cover the machine, and neither row says that alone. Hidden on a board
-    /// with no ports device, the row having nothing to read.
+    /// the pack's own row because the two answer one question between them.
+    /// Hidden on a board with no ports device, the row having nothing to read.
     charger_row: adw::ActionRow,
     charger: gtk::Label,
     limit_combo: adw::ComboRow,

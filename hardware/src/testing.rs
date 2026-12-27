@@ -184,6 +184,7 @@ pub fn block() -> BatteryInfo {
         design_millivolts: 15_400,
         cycle_count: 12,
         charger_connected: true,
+        draining_to_limit: None,
         critical: false,
     }
 }

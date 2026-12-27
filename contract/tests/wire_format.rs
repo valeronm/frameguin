@@ -47,7 +47,7 @@ fn the_composite_signatures_are_the_ones_the_methods_declare() {
     // The report carries the reading rather than restating its fields, so the
     // block above appears nested inside this one — flattening it would be a
     // protocol break that reads in the diff like a tidy-up.
-    assert_eq!(BatteryInfo::SIGNATURE, "((ysuu)uuuuubb)");
+    assert_eq!(BatteryInfo::SIGNATURE, "((ysuu)uuuuubabb)");
     // The pack's own report: cell voltages, alarms by name, and a temperature
     // in tenths of a degree.
     assert_eq!(BatteryCondition::SIGNATURE, "(auasn)");
@@ -95,6 +95,7 @@ fn charge_limiter_names_are_kebab_case() {
     assert_eq!(wire_string(ChargeLimiter::Charger), "charger");
     assert_eq!(wire_string(ChargeLimiter::ChargeSpeed), "charge-speed");
     assert_eq!(wire_string(ChargeLimiter::Battery), "battery");
+    assert_eq!(wire_string(ChargeLimiter::Limit), "limit");
     assert_eq!(wire_string(ChargeLimiter::Unclear), "unclear");
 }
 

@@ -130,6 +130,11 @@ is what separates the packs the EC tree knows:
   negative (`batt_is_charging`, `charge_state.c`), and the block's rate is
   the current without its sign. A charger too weak for the load therefore
   shows as `DISCHARGING` with `AC_PRESENT` and a rate above zero.
+- So does a pack above the sustainer's window, which the EC drains on
+  purpose: it switches to `CHARGE_CONTROL_DISCHARGE` and runs the machine
+  from the pack, whatever the charger could give, until the charge is down to
+  the window's top. The `mode` in `EC_CMD_CHARGE_CONTROL`'s get answer is
+  what tells the two apart.
 
 ## The pack over I²C
 
@@ -337,7 +342,8 @@ Registers read, all plain word reads:
   answers the sustainer's window as it stands, both bounds -1 while it is
   off, whichever of the charge limit, the battery extender or another
   writer of this command set it, and nothing in the answer says which.
-  Every Framework branch carries it.
+  Every Framework branch carries it. The answer opens with the mode in
+  force: 0 normal, 1 idle, 2 discharging.
 
 ## Charge current limit
 

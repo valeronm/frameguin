@@ -1,7 +1,7 @@
 //! What Framework's battery extender command carries — the read request and
-//! the state it answers with — and the sustainer window the charge control
-//! command reads back, apart from [`crate::ec`] so the decoding is testable
-//! without an EC.
+//! the state it answers with — and the sustainer window and mode the charge
+//! control command reads back, apart from [`crate::ec`] so the decoding is
+//! testable without an EC.
 
 use frameguin_contract::{DeviceError, DeviceResult, ExtenderStage, ExtenderState};
 
@@ -31,6 +31,14 @@ pub(crate) fn held(raw: &[u8]) -> DeviceResult<Option<(u8, u8)>> {
         .ok_or_else(|| answered_no("sustainer window"))?;
     let [lower, upper] = bounds.map(|bound| u8::try_from(i8::from_le_bytes([bound])).ok());
     Ok(lower.zip(upper))
+}
+
+/// Whether the EC drains the pack down to its window, out of the `mode` that
+/// opens `ec_response_charge_control`.
+pub(crate) fn draining(raw: &[u8]) -> Option<bool> {
+    const DISCHARGE: u32 = 2;
+    raw.first_chunk()
+        .map(|mode| u32::from_le_bytes(*mode) == DISCHARGE)
 }
 
 fn answered_no(what: &str) -> DeviceError {
@@ -76,7 +84,7 @@ fn decoded(raw: &[u8], held: Option<(u8, u8)>) -> Option<ExtenderState> {
 mod tests {
     use frameguin_contract::{ExtenderStage, ExtenderState};
 
-    use super::{held, state};
+    use super::{draining, held, state};
 
     const THREE_DAYS_MICROS: u64 = 3 * 86_400 * 1_000_000;
     const THIRTY_MINUTES_MICROS: u64 = 30 * 60 * 1_000_000;
@@ -89,6 +97,15 @@ mod tests {
         raw.extend_from_slice(&trigger_micros.to_le_bytes());
         raw.extend_from_slice(&THIRTY_MINUTES_MICROS.to_le_bytes());
         raw
+    }
+
+    #[test]
+    fn only_the_discharge_mode_drains_the_pack() {
+        let answer = |mode: u8| [mode, 0, 0, 0, 65, 70, 0, 0];
+        for (mode, drains) in [(0, false), (1, false), (2, true)] {
+            assert_eq!(draining(&answer(mode)), Some(drains), "{mode}");
+        }
+        assert_eq!(draining(&[2, 0]), None);
     }
 
     #[test]

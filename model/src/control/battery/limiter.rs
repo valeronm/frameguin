@@ -2,10 +2,9 @@
 
 use frameguin_contract::{BatteryInfo, ChargeFlow, ChargeLimiter};
 
-/// The readings in a row that have to agree before what limits the rate is
-/// shown or changed. One alone can catch the pack's request, the charger's
-/// setting and the current out of step, and a supply that just keeps up
-/// moves across the rule's threshold from one reading to the next.
+/// One reading alone can catch the pack's request, the charger's setting and
+/// the current out of step, and a supply that just keeps up moves across
+/// `hardware`'s threshold from one reading to the next.
 const AGREEING: u8 = 3;
 
 /// The limiter to show, over the readings so far.
@@ -19,9 +18,11 @@ pub struct Settled {
 impl Settled {
     /// Takes one reading and answers with the limiter to show, None while the
     /// pack rests or has no charger, or nothing has settled since. A pack
-    /// draining on a charger is limited by it, whatever `reading` holds, so a
-    /// load that swings the current across zero keeps its limiter. A `reading`
-    /// of None on a charging pack is one that missed and changes nothing.
+    /// draining on a charger is read from `info.draining_to_limit`, whatever
+    /// `reading` holds: `Limit` where true, shown at once since the EC states it,
+    /// `Unclear` where None, and otherwise `Charger`, so a load that swings the
+    /// current across zero keeps that limiter. A `reading` of None on a charging
+    /// pack is one that missed and changes nothing.
     pub fn take(
         &mut self,
         info: &BatteryInfo,
@@ -29,7 +30,17 @@ impl Settled {
     ) -> Option<ChargeLimiter> {
         let reading = match info.state.flow {
             ChargeFlow::Charging => reading,
-            ChargeFlow::Discharging if info.charger_connected => Some(ChargeLimiter::Charger),
+            ChargeFlow::Discharging if info.charger_connected => {
+                Some(match info.draining_to_limit {
+                    Some(true) => {
+                        self.shown = Some(ChargeLimiter::Limit);
+                        self.run = None;
+                        return self.shown;
+                    }
+                    Some(false) => ChargeLimiter::Charger,
+                    None => ChargeLimiter::Unclear,
+                })
+            }
             ChargeFlow::Discharging | ChargeFlow::Idle => {
                 *self = Self::default();
                 return None;
@@ -53,7 +64,7 @@ impl Settled {
 #[cfg(test)]
 mod tests {
     use frameguin_contract::ChargeFlow::{Charging, Discharging, Idle};
-    use frameguin_contract::ChargeLimiter::{self, Battery, Charger, Unclear};
+    use frameguin_contract::ChargeLimiter::{self, Battery, Charger, Limit, Unclear};
     use frameguin_contract::{BatteryInfo, ChargeFlow};
 
     use super::Settled;
@@ -76,8 +87,19 @@ mod tests {
         settled.take(&plugged_in(Charging), Some(reading))
     }
 
+    fn draining_with(
+        settled: &mut Settled,
+        draining_to_limit: Option<bool>,
+    ) -> Option<ChargeLimiter> {
+        let info = BatteryInfo {
+            draining_to_limit,
+            ..plugged_in(Discharging)
+        };
+        settled.take(&info, None)
+    }
+
     fn draining(settled: &mut Settled) -> Option<ChargeLimiter> {
-        settled.take(&plugged_in(Discharging), None)
+        draining_with(settled, Some(false))
     }
 
     fn settled_on(limiter: ChargeLimiter) -> Settled {
@@ -117,11 +139,30 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_draining_on_a_charger_settles_on_the_charger() {
-        let mut settled = settled_on(Battery);
-        assert_eq!(draining(&mut settled), Some(Battery));
-        assert_eq!(draining(&mut settled), Some(Battery));
-        assert_eq!(draining(&mut settled), Some(Charger));
+    fn a_weak_charger_or_an_unanswered_mode_waits_for_the_third_reading() {
+        for (draining_to_limit, limiter) in [(Some(false), Charger), (None, Unclear)] {
+            let mut settled = settled_on(Battery);
+            for _ in 0..2 {
+                assert_eq!(
+                    draining_with(&mut settled, draining_to_limit),
+                    Some(Battery)
+                );
+            }
+            assert_eq!(
+                draining_with(&mut settled, draining_to_limit),
+                Some(limiter)
+            );
+        }
+    }
+
+    #[test]
+    fn a_drain_to_the_limit_shows_at_once_and_outlasts_a_missed_mode() {
+        let mut settled = settled_on(Charger);
+        assert_eq!(draining_with(&mut settled, Some(true)), Some(Limit));
+        assert_eq!(draining_with(&mut settled, None), Some(Limit));
+        assert_eq!(draining_with(&mut settled, None), Some(Limit));
+        assert_eq!(draining_with(&mut settled, Some(true)), Some(Limit));
+        assert_eq!(draining(&mut settled), Some(Limit));
     }
 
     #[test]

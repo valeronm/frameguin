@@ -692,8 +692,11 @@ impl Pack for Ec {
     fn info(&self) -> Option<contract::BatteryInfo> {
         let info = self.power()?;
         let battery = info.battery.as_ref()?;
+        let state = contract_battery_state(&info, battery);
+        let draining_on_charger =
+            info.ac_present && state.flow == contract::ChargeFlow::Discharging;
         Some(contract::BatteryInfo {
-            state: contract_battery_state(&info, battery),
+            state,
             remaining_capacity: battery.remaining_capacity,
             last_full_capacity: battery.last_full_charge_capacity,
             design_capacity: battery.design_capacity,
@@ -703,6 +706,10 @@ impl Pack for Ec {
             // is a floor rather than a reading.
             cycle_count: self.cycle_count().unwrap_or(battery.cycle_count),
             charger_connected: info.ac_present,
+            draining_to_limit: draining_on_charger
+                .then(|| sustainer(&self.ec()).ok())
+                .flatten()
+                .and_then(|raw| extender::draining(&raw)),
             critical: battery.level_critical,
         })
     }
@@ -762,14 +769,7 @@ impl Charger for Ec {
 
     fn extender(&self) -> DeviceResult<contract::ExtenderState> {
         let ec = self.ec();
-        let sustainer = ec
-            .send_command(
-                extender::SUSTAINER_COMMAND,
-                extender::SUSTAINER_VERSION,
-                &extender::SUSTAINER_READ_REQUEST,
-            )
-            .map_err(device_error)?;
-        let held = extender::held(&sustainer)?;
+        let held = extender::held(&sustainer(&ec)?)?;
         let raw = ec
             .send_command(extender::COMMAND, 0, &extender::READ_REQUEST)
             .map_err(device_error)?;
@@ -793,6 +793,15 @@ impl Charger for Ec {
             current: self.pack_bus_word(sbs::I2C_ADDR, sbs::CURRENT)?,
         }))
     }
+}
+
+fn sustainer(ec: &CrosEc) -> DeviceResult<Vec<u8>> {
+    ec.send_command(
+        extender::SUSTAINER_COMMAND,
+        extender::SUSTAINER_VERSION,
+        &extender::SUSTAINER_READ_REQUEST,
+    )
+    .map_err(device_error)
 }
 
 /// The boards whose charger is the RAA489108; every other carries a part
@@ -1036,9 +1045,9 @@ struct ChargeSignals {
 /// Set on its own, the discharging flag means "not being charged" rather than
 /// "supplying the machine" — a pack sitting full on a charger sets it. The
 /// rate is what separates that pack from one running the machine, and it
-/// reads a clean 0 at rest. A charger attached does not by itself mean
-/// nothing is draining, since too weak a one leaves the pack covering the
-/// difference, and the EC does flag that as discharging.
+/// reads a clean 0 at rest. A pack can drain with a charger attached, under
+/// too weak a one or above the sustainer's window, and the EC does flag that
+/// as discharging.
 fn charge_flow(
     ChargeSignals {
         charging,

@@ -46,8 +46,9 @@ pub fn charge_direction(state: BatteryState) -> &'static str {
 
 /// What holds the charge rate where it is, to sit under the power it explains,
 /// and None where nothing read explains it. On a draining pack only the charger
-/// is named, a limit settled while it charged explaining nothing. `ports` give
-/// the charger's watts, which the line goes without where none is supplying.
+/// and the limit it drains to are named, a limiter settled while it charged
+/// explaining nothing. `ports` give the charger's watts, which the line goes
+/// without where none is supplying.
 #[must_use]
 pub fn charge_limiter(
     flow: ChargeFlow,
@@ -64,11 +65,14 @@ pub fn charge_limiter(
                 "{supply} isn't enough to run the laptop. The battery covers the rest."
             ))
         }
+        (ChargeFlow::Discharging, ChargeLimiter::Limit) => {
+            Some("Discharging down to the limit".to_owned())
+        }
         (_, ChargeLimiter::Charger) => Some(supply_watts(ports).map_or_else(
             || "Limited by the charger. It also runs the laptop.".to_owned(),
             |watts| format!("Limited by the charger. Its {watts} also runs the laptop."),
         )),
-        (ChargeFlow::Discharging, _) | (_, ChargeLimiter::Unclear) => None,
+        (ChargeFlow::Discharging, _) | (_, ChargeLimiter::Unclear | ChargeLimiter::Limit) => None,
         (_, ChargeLimiter::ChargeSpeed) => Some("Limited by the charge speed".to_owned()),
         (_, ChargeLimiter::Battery) => {
             Some("Limited by the battery. It takes no more than this right now.".to_owned())
@@ -100,17 +104,21 @@ pub fn charge_flow_label(state: BatteryState) -> String {
     }
 }
 
-/// [`charge_flow_label`] with what holds the rate down, for a row with no other
-/// line for it. The pack's own limit goes unnamed, a pack that gets all it
+/// [`charge_flow_label`] with what holds the rate where it is, for a row with no
+/// other line for it. The pack's own limit goes unnamed, a pack that gets all it
 /// takes being an ordinary charge.
 #[must_use]
 pub fn limited_flow_label(state: BatteryState, limiter: Option<ChargeLimiter>) -> String {
     let flow = charge_flow_label(state);
     let limit = match (state.flow, limiter) {
         (ChargeFlow::Discharging, Some(ChargeLimiter::Charger)) => "the charger can't keep up",
+        (ChargeFlow::Discharging, Some(ChargeLimiter::Limit)) => "down to the limit",
         (_, Some(ChargeLimiter::Charger)) => "limited by the charger",
         (ChargeFlow::Discharging, _)
-        | (_, Some(ChargeLimiter::Battery | ChargeLimiter::Unclear) | None) => return flow,
+        | (
+            _,
+            Some(ChargeLimiter::Battery | ChargeLimiter::Unclear | ChargeLimiter::Limit) | None,
+        ) => return flow,
         (_, Some(ChargeLimiter::ChargeSpeed)) => "limited by the charge speed",
     };
     joined([flow.as_str(), limit])
@@ -290,6 +298,7 @@ mod tests {
         for unnamed in [
             Some(ChargeLimiter::Battery),
             Some(ChargeLimiter::Unclear),
+            Some(ChargeLimiter::Limit),
             None,
         ] {
             assert_eq!(limited_flow_label(charging, unnamed), "Charging at 7.7 W");
@@ -323,6 +332,21 @@ mod tests {
     }
 
     #[test]
+    fn a_pack_drained_to_the_limit_is_said_to_be() {
+        assert_eq!(
+            charge_limiter(ChargeFlow::Discharging, ChargeLimiter::Limit, &[]).as_deref(),
+            Some("Discharging down to the limit")
+        );
+        assert_eq!(
+            limited_flow_label(
+                state(ChargeFlow::Discharging, 500),
+                Some(ChargeLimiter::Limit)
+            ),
+            "Discharging at 7.7 W · down to the limit"
+        );
+    }
+
+    #[test]
     fn a_limit_settled_while_charging_is_not_named_on_a_draining_pack() {
         for settled in [
             ChargeLimiter::ChargeSpeed,
@@ -338,11 +362,10 @@ mod tests {
     }
 
     #[test]
-    fn an_unclear_limit_is_not_named() {
-        assert_eq!(
-            charge_limiter(ChargeFlow::Charging, ChargeLimiter::Unclear, &[]),
-            None
-        );
+    fn a_limiter_that_explains_no_charge_is_not_named() {
+        for unnamed in [ChargeLimiter::Unclear, ChargeLimiter::Limit] {
+            assert_eq!(charge_limiter(ChargeFlow::Charging, unnamed, &[]), None);
+        }
     }
 
     #[test]

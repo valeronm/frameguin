@@ -27,6 +27,7 @@ pub(crate) fn block() -> BatteryInfo {
         design_millivolts: NOMINAL_MILLIVOLTS,
         cycle_count: 40,
         charger_connected: true,
+        draining_to_limit: None,
         critical: false,
     }
 }

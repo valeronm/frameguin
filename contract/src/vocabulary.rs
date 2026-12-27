@@ -186,6 +186,8 @@ pub enum ChargeLimiter {
     ChargeSpeed,
     /// The pack takes no more.
     Battery,
+    /// The EC drains the pack down to the limit it holds.
+    Limit,
     /// The pack is not charging, or nothing read explains its rate.
     Unclear,
 }
@@ -349,10 +351,13 @@ pub struct BatteryInfo {
     /// otherwise — which is a floor rather than a reading, being frozen at
     /// whenever the EC last initialized the battery.
     pub cycle_count: u32,
-    /// Whether a charger is attached, which `state.flow` does not settle: one
-    /// too weak to cover the machine leaves the pack making up the
-    /// difference, and that reads as discharging with a charger plugged in.
+    /// Whether a charger is attached, which `state.flow` does not settle: the
+    /// pack can discharge with one plugged in.
     pub charger_connected: bool,
+    /// Whether the EC drains the pack on purpose, down to the limit it holds.
+    /// None where the pack is not draining on a charger, and where the EC did
+    /// not answer.
+    pub draining_to_limit: Option<bool>,
     /// The EC's own low-charge alarm — its threshold, not one this app picks.
     pub critical: bool,
 }
