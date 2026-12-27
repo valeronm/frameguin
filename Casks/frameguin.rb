@@ -1,6 +1,6 @@
 cask "frameguin" do
-  version "0.6.3"
-  sha256 "c69ac40270aee56aa6b90fc77d974ed85d9a35b447cb7a27103cf93b543236c8"
+  version "0.7.0"
+  sha256 "17916ad59aa6fd985048951c6127efdee6f44c7731b8409060265e278c5bfba6"
 
   url "https://github.com/valeronm/frameguin/releases/download/v#{version}/frameguin-#{version}-x86_64-linux.tar.xz"
   name "Frameguin"
