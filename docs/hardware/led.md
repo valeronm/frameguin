@@ -270,10 +270,12 @@ turn, as Off does: `LedClass::flash` in `led.rs`, scheduled by
 | fprintd 1.94.5's manager | `net.reactivated.Fprint` owned by a root process activated by `fprintd.service` |
 | fprintd 1.94.5, Goodix `27c6:609c`, a `sudo` prompt in a terminal and the Plasma lock screen | the LED blinks while the reader waits, the lit phase at the user's level rather than full |
 | the same `sudo` prompt, its terminal closed | the LED blinks on and stops by itself within about a minute, under a `sudo` PAM stack listing `pam_fprintd` twice at its default timeout |
+| GNOME 51's login screen, before any session | the LED blinks |
+| GNOME 51's lock screen, its prompt left alone | the LED blinks; the prompt ends by itself with "verification timeout" |
 
-That each phase lands within its 250 ms, and that the display manager's
-greeter announces the properties as the lock screen does, are inferred
-from the sources. So is what ends the blink after a terminal closes: no
+That each phase lands within its 250 ms, and that the properties are
+announced at the greeter on other boards too, are inferred from the
+sources. So is what ends the blink after a terminal closes: no
 bus traffic was recorded for it.
 
 ## Charging LED colors
@@ -353,8 +355,8 @@ blink pattern with no other channel to reach anyone by, in `laptop_led.c`:
 
 ## Open
 
-- Whether every board's reader announces `finger-needed` through fprintd
-  in time for the greeter's prompt, before a session exists.
+- Whether the readers of other boards announce `finger-needed` through
+  fprintd in time for the greeter's prompt, before a session exists.
 - The EC's shutdown write of 55 was inferred from `led.c`; the reboot
   observation cannot separate it from setup's re-send, both landing before
   the OS can read.
