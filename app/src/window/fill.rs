@@ -397,16 +397,14 @@ impl Init {
 /// on its own once something has. The window leaving the screen stops the
 /// countdown.
 pub(super) fn attach(window: &adw::ApplicationWindow, ui: &Rc<Ui>, empty: EmptyPage) {
-    // The report goes into the issue body rather than onto the clipboard with
-    // instructions to paste it somewhere. Insensitive for the length of the
-    // gather: this is offered from the state where nothing answers, so a
-    // second click would open a second bus connection and a second browser tab.
     let report_ui = ui.clone();
     connect_button(&empty.report, move |_| {
         let ui = report_ui.clone();
         async move {
             if let Err(e) = about::report_issue().await {
-                ui.toast(&format!("Opening the browser failed: {e}"));
+                let sentence = format!("Opening the browser failed: {e}");
+                eprintln!("{sentence}");
+                ui.toast(&sentence);
             }
         }
     });

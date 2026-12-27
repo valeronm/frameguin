@@ -3,10 +3,9 @@
 //! notification a session with no window has instead, and the line either one
 //! leaves on stderr.
 //!
-//! A failure with no device behind it — a browser that would not open, a
-//! desktop entry that would not write — words itself where it happens: the
-//! `DeviceError` these take is what drops the D-Bus error name, and there is
-//! none to drop.
+//! A failure with no device behind it — a browser that would not open — words
+//! itself where it happens: the `DeviceError` these take is what drops the
+//! D-Bus error name, and there is none to drop.
 
 use std::cell::Cell;
 use std::time::Duration;
