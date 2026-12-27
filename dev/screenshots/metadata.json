@@ -1,0 +1,6 @@
+{
+  "uuid": "screenshots@frameguin",
+  "name": "Frameguin screenshots",
+  "description": "Takes the pictures dev/screenshots.sh asks for",
+  "shell-version": ["51"]
+}

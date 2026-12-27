@@ -275,6 +275,7 @@ mod tests {
     fn over_mirrors(machine: &Machine, mirrors: &Mirrors) -> Bench {
         let pack = Arc::new(Gauge {
             answering: machine.condition,
+            ..Gauge::default()
         });
         let ec = Arc::new(EcCharger {
             caps: machine.caps,

@@ -699,6 +699,11 @@ the product it was read from.
   stub settings, which nothing checks against that page. The stubs reach the
   fake through the daemon crate's `fake` feature, off by default, and CI
   fails where a `testing` feature is on in the build the tarball makes.
+- `dev/screenshots.sh` takes the README's pictures from the fake's
+  `screenshots` machine, whose readings are fixed and agree with one
+  another where a picture shows them, so change one with the others it
+  settles. Nothing checks that its fan curve is still `modelview`'s
+  Performance shape; where it is not, the pictures name the curve Custom.
 - Daemon logs: `sudo journalctl -u frameguin-daemon.service`. Direct calls:
   `busctl call io.github.valeronm.Frameguin /io/github/valeronm/Frameguin
   io.github.valeronm.Frameguin1 GetDevices`; `busctl introspect` on the

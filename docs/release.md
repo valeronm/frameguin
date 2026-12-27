@@ -24,10 +24,22 @@ git diff "$(git describe --tags --abbrev=0)"..HEAD -- app/src/window/ app/src/re
 ```
 
 Those are the files that draw what the screenshots show. A non-empty diff
-means checking `docs/screenshots/` against the running app and re-shooting
-by hand — there is no script for it, so an agent stops here and hands back.
-The diff also fires on formatting passes and module splits, which is why this
-is a look rather than a check.
+means taking them again:
+
+```sh
+dev/screenshots.sh
+```
+
+It runs the app against the fake daemon's `screenshots` machine, so the
+readings are the same every time and what changes in a picture is the app. It
+needs GNOME Shell and its AppIndicator extension, with the Ubuntu Sans font
+and the Yaru-blue-dark icon theme installed for all users, and takes the
+pictures in a session of its own beside the desktop's. Look at each picture
+it changed before committing it: the script clicks the tabs by where they
+sit, so a tab added or moved shows up as the wrong page.
+
+`hardware.png` is taken by hand, since the fake daemon lists no mainboard,
+memory, storage or Wi-Fi. An agent stops there and hands back.
 
 **4. Check the comparison.** The other tools release on their own
 schedule, so their columns in [`comparison.md`](comparison.md) are

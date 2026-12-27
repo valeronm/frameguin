@@ -1,10 +1,15 @@
 //! The machines the fake daemon can answer as: `frameguin_hardware`'s own
-//! devices over its stub roles, the stubs set from that crate's tables where
-//! those settle a board and from `docs/hardware/boards.md` for the rest.
+//! devices over its stub roles, a board's stubs set from that crate's tables
+//! where those settle it and from `docs/hardware/boards.md` for the rest.
 
 use std::sync::{Arc, Mutex};
 
-use frameguin_contract::{Board, DeckState, PartKind, Platform, VENDOR};
+use frameguin_contract::{
+    BatteryControl, Board, Cable, CableKind, CableLatency, CableRating, CableSpeed, ChargeLimiter,
+    ClickForce, CurvePoint, DataRole, DeckState, FanCurve, PartKind, PassiveLatency, PdContract,
+    Platform, PortPartner, PortReading, PortRegisters, PowerLedControl, PowerLedLevel, PowerRole,
+    SupplyKind, ThermalControl, TouchpadControl, VENDOR,
+};
 use frameguin_hardware::device::battery::Battery;
 use frameguin_hardware::device::charging_led::ChargingLed;
 use frameguin_hardware::device::chassis::Chassis;
@@ -21,8 +26,8 @@ use frameguin_hardware::mirror::Mirrors;
 use frameguin_hardware::part;
 use frameguin_hardware::testing::{
     Connectors, Cover, EC_BOOT, EcCharger, Gauge, HOST_BOOT, Haptic, Hub, LedEc, Leds, Memory,
-    Route, Screens, Sides, Sliders, Uptime, Vents, battery_identity, ccg8s_module,
-    display_identity, fans, mirrors, product, reader, touchpad_identity, webcam,
+    Route, Screens, Sides, Sliders, Uptime, Vents, battery_identity, cap, ccg8s_module,
+    display_identity, fans, mirrors, port, product, reader, ready, touchpad_identity, webcam,
 };
 
 /// Which of a touch panel's two routes a board has: the pad's level reads
@@ -57,26 +62,25 @@ struct Shape {
     second_fan: bool,
 }
 
+const LAPTOP_13_PRO: Shape = Shape {
+    platform: Platform::Laptop13ProUltra3,
+    power_led_custom: true,
+    fingerprint: true,
+    charging_led: true,
+    touch: Some(Touch::Pad),
+    haptic_touchpad: true,
+    pd_controllers: 2,
+    pd_ports: 4,
+    port_off: Some(3),
+    bay_ccg8s: None,
+    input_deck: true,
+    fan_duty: true,
+    throttle: true,
+    second_fan: false,
+};
+
 const BOARDS: &[(&str, Shape)] = &[
-    (
-        "laptop13-pro",
-        Shape {
-            platform: Platform::Laptop13ProUltra3,
-            power_led_custom: true,
-            fingerprint: true,
-            charging_led: true,
-            touch: Some(Touch::Pad),
-            haptic_touchpad: true,
-            pd_controllers: 2,
-            pd_ports: 4,
-            port_off: Some(3),
-            bay_ccg8s: None,
-            input_deck: true,
-            fan_duty: true,
-            throttle: true,
-            second_fan: false,
-        },
-    ),
+    ("laptop13-pro", LAPTOP_13_PRO),
     (
         "laptop13-gen11",
         Shape {
@@ -157,21 +161,26 @@ const BOARDS: &[(&str, Shape)] = &[
 
 const OTHER_VENDOR: &str = "other-vendor";
 
+const SCREENSHOTS: &str = "screenshots";
+
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
     BOARDS
         .iter()
         .map(|(name, _)| *name)
-        .chain(std::iter::once(OTHER_VENDOR))
+        .chain([OTHER_VENDOR, SCREENSHOTS])
 }
 
 pub(crate) fn detected(name: &str, refusing_writes: bool) -> Option<Detected> {
     if name == OTHER_VENDOR {
         return Some(other_vendor());
     }
+    if name == SCREENSHOTS {
+        return Some(screenshots(refusing_writes));
+    }
     BOARDS
         .iter()
         .find(|(board, _)| *board == name)
-        .map(|(_, shape)| machine(shape, refusing_writes))
+        .map(|(_, shape)| Stubs::on(shape, refusing_writes).machine(shape))
 }
 
 /// Both holders answer, so a mirror keeps what it is given for the run.
@@ -179,76 +188,59 @@ fn holding() -> Mirrors {
     mirrors(&Arc::new(Memory::default()), Some(EC_BOOT), Some(HOST_BOOT))
 }
 
-fn machine(shape: &Shape, refusing: bool) -> Detected {
-    let mirrors = holding();
-    let mut connectors = Connectors {
-        controllers: shape.pd_controllers,
-        count: shape.pd_ports,
-        bay: shape.bay_ccg8s.map(|address| (0x50, ccg8s_module(address))),
-        ..Connectors::default()
-    };
-    if let Some(port) = shape.port_off {
-        connectors = connectors.with_port_off(shape.platform, port);
-    }
-    let devices = Devices {
-        battery: Some(Battery::new(
-            Arc::new(Gauge::default()),
-            Arc::new(EcCharger {
+/// A device owns its stub, so a setting beyond a [`Shape`]'s is made before the
+/// device is built.
+struct Stubs {
+    gauge: Gauge,
+    charger: EcCharger,
+    haptic: Option<Haptic>,
+    route: Option<Route>,
+    led: LedEc,
+    connectors: Connectors,
+    sliders: Sliders,
+    vents: Vents,
+    hub: Hub,
+}
+
+impl Stubs {
+    fn on(shape: &Shape, refusing: bool) -> Self {
+        let mut connectors = Connectors {
+            controllers: shape.pd_controllers,
+            count: shape.pd_ports,
+            bay: shape.bay_ccg8s.map(|address| (0x50, ccg8s_module(address))),
+            ..Connectors::default()
+        };
+        if let Some(port) = shape.port_off {
+            connectors = connectors.with_port_off(shape.platform, port);
+        }
+        Self {
+            gauge: Gauge::default(),
+            charger: EcCharger {
                 refusing,
                 ..EcCharger::on(shape.platform)
+            },
+            haptic: shape.haptic_touchpad.then(|| Haptic {
+                refusing,
+                ..Haptic::default()
             }),
-            &mirrors,
-            battery_identity(),
-        )),
-        touchpad: shape.haptic_touchpad.then(|| {
-            Touchpad::new(
-                Arc::new(Haptic {
-                    refusing,
-                    ..Haptic::default()
-                }),
-                &mirrors,
-                touchpad_identity(),
-            )
-        }),
-        touchscreen: shape.touch.map(|touch| {
-            let level = match touch {
-                Touch::Pad => Some(true),
-                Touch::Panel => None,
-            };
-            Touchscreen::new(
-                Box::new(Route {
+            route: shape.touch.map(|touch| {
+                let level = match touch {
+                    Touch::Pad => Some(true),
+                    Touch::Panel => None,
+                };
+                Route {
                     level: Mutex::new(level),
                     refusing,
                     ..Route::default()
-                }),
-                &mirrors,
-            )
-        }),
-        power_led: Some(PowerLed::new(
-            Arc::new(LedEc {
+                }
+            }),
+            led: LedEc {
                 refusing,
                 ..LedEc::on(shape.platform, shape.power_led_custom)
-            }),
-            Box::new(Leds::default()),
-            shape.fingerprint,
-            &mirrors,
-        )),
-        charging_led: shape
-            .charging_led
-            .then(|| ChargingLed::new(Box::new(Leds::default()), Arc::new(Sides::default())))
-            .flatten(),
-        ports: Ports::new(
-            Arc::new(connectors),
-            Arc::new(Screens::default()),
-            shape.platform,
-        ),
-        chassis: Chassis::new(Arc::new(Cover {
-            deck: Mutex::new(shape.input_deck.then_some(DeckState::On)),
-            ..Cover::default()
-        })),
-        privacy_switches: PrivacySwitches::new(Arc::new(Sliders::default())),
-        thermal: Thermal::new(
-            Arc::new(Vents {
+            },
+            connectors,
+            sliders: Sliders::default(),
+            vents: Vents {
                 fans: fans(if shape.second_fan {
                     &[2400, 2600]
                 } else {
@@ -263,22 +255,164 @@ fn machine(shape: &Shape, refusing: bool) -> Detected {
                 }),
                 refuses: Mutex::new(if refusing { |_| true } else { |_| false }),
                 ..Vents::default()
-            }),
-            &mirrors,
-            shape.platform,
-        ),
-        usb: Usb::new(Arc::new(Hub::default())),
-        ec_log: EcLogDevice::new(Arc::new(Uptime::default())),
+            },
+            hub: Hub::default(),
+        }
+    }
+
+    fn machine(self, shape: &Shape) -> Detected {
+        let mirrors = holding();
+        let devices = Devices {
+            battery: Some(Battery::new(
+                Arc::new(self.gauge),
+                Arc::new(self.charger),
+                &mirrors,
+                battery_identity(),
+            )),
+            touchpad: self
+                .haptic
+                .map(|haptic| Touchpad::new(Arc::new(haptic), &mirrors, touchpad_identity())),
+            touchscreen: self
+                .route
+                .map(|route| Touchscreen::new(Box::new(route), &mirrors)),
+            power_led: Some(PowerLed::new(
+                Arc::new(self.led),
+                Box::new(Leds::default()),
+                shape.fingerprint,
+                &mirrors,
+            )),
+            charging_led: shape
+                .charging_led
+                .then(|| ChargingLed::new(Box::new(Leds::default()), Arc::new(Sides::default())))
+                .flatten(),
+            ports: Ports::new(
+                Arc::new(self.connectors),
+                Arc::new(Screens::default()),
+                shape.platform,
+            ),
+            chassis: Chassis::new(Arc::new(Cover {
+                deck: Mutex::new(shape.input_deck.then_some(DeckState::On)),
+                ..Cover::default()
+            })),
+            privacy_switches: PrivacySwitches::new(Arc::new(self.sliders)),
+            thermal: Thermal::new(Arc::new(self.vents), &mirrors, shape.platform),
+            usb: Usb::new(Arc::new(self.hub)),
+            ec_log: EcLogDevice::new(Arc::new(Uptime::default())),
+        };
+        Detected {
+            board: Board::new(
+                VENDOR.to_owned(),
+                product(shape.platform).to_owned(),
+                shape.platform,
+            ),
+            devices,
+            parts: parts(shape),
+            restore: mirrors.restore(),
+        }
+    }
+}
+
+/// The readings have to agree with one another: the charger on port 2, the
+/// left rear, holds the pack at its limit, and the fan turns at what its curve
+/// asks at the stub's 67 °C.
+fn screenshots(refusing: bool) -> Detected {
+    const LIMIT: u8 = 70;
+    let shape = Shape {
+        port_off: None,
+        ..LAPTOP_13_PRO
     };
-    Detected {
-        board: Board::new(
-            VENDOR.to_owned(),
-            product(shape.platform).to_owned(),
-            shape.platform,
-        ),
-        devices,
-        parts: parts(shape),
-        restore: mirrors.restore(),
+    let mut stubs = Stubs::on(&shape, refusing);
+
+    let info = &mut stubs.gauge.info;
+    info.state.percent = LIMIT;
+    info.state.millivolts = 15_900;
+    info.remaining_capacity = 3_248;
+    info.last_full_capacity = 4_640;
+    info.design_capacity = 4_640;
+    info.design_millivolts = 15_640;
+
+    stubs.charger.limit = Mutex::new(LIMIT);
+    stubs.charger.limiter = Some(ChargeLimiter::Unclear);
+    if let Some(route) = &mut stubs.route {
+        route.level = Mutex::new(Some(false));
+    }
+    stubs.led.level = Mutex::new((8, PowerLedLevel::UltraLow));
+    stubs.connectors.entries = [(0, drawing(400)), (1, drawing(1_500)), (2, charger())].into();
+    stubs.sliders.switches.camera = false;
+    stubs.vents.names = [(0, "peci-temp".to_owned())].into();
+    stubs.vents.fans = fans(&[3_580]);
+    stubs.vents.fan_duty = Some(42);
+    stubs.hub.devices.clear();
+
+    let detected = stubs.machine(&shape);
+    set(&detected.devices);
+    detected
+}
+
+/// What the hardware does not read back is set through the devices' own
+/// setters; a setting the stubs are refusing is left unset.
+fn set(devices: &Devices) {
+    if let Some(battery) = &devices.battery {
+        let _ = ready(battery.set_charge_current_limit(cap(2_320)));
+    }
+    if let Some(touchpad) = &devices.touchpad {
+        let _ = ready(touchpad.set_haptic_intensity(75));
+        let _ = ready(touchpad.set_click_force(ClickForce::Medium));
+    }
+    if let Some(power_led) = &devices.power_led {
+        let _ = ready(power_led.set_fingerprint_blink(true));
+    }
+    if let Some(thermal) = &devices.thermal {
+        let _ = ready(thermal.set_fan_curve(Some(performance())));
+    }
+}
+
+/// The app names a curve Performance only where every point matches
+/// `frameguin_modelview`'s shape.
+fn performance() -> FanCurve {
+    FanCurve {
+        points: [(40, 10), (60, 30), (75, 55), (85, 80), (92, 100)]
+            .map(|(celsius, percent)| CurvePoint { celsius, percent })
+            .into(),
+    }
+}
+
+fn charger() -> PortReading {
+    PortReading {
+        vconn: false,
+        registers: Some(PortRegisters {
+            cable: Some(Cable {
+                speed: Some(CableSpeed::Usb2),
+                kind: CableKind::Passive {
+                    latency: Some(PassiveLatency::Within(CableLatency::Under30Ns)),
+                    rating: CableRating::FiveAmpsEpr,
+                },
+            }),
+            pd: Some(PdContract {
+                kind: SupplyKind::Fixed,
+                peak: None,
+                power_limited: None,
+                capability_mismatch: false,
+            }),
+            measured_millivolts: 19_900,
+        }),
+        ..port(0)
+    }
+}
+
+fn drawing(milliamps: u16) -> PortReading {
+    PortReading {
+        partner: PortPartner::Sink,
+        power_role: PowerRole::Source,
+        data_role: DataRole::DownstreamFacing,
+        millivolts: 5_000,
+        milliamps,
+        registers: Some(PortRegisters {
+            cable: None,
+            pd: None,
+            measured_millivolts: 5_000,
+        }),
+        ..port(1)
     }
 }
 

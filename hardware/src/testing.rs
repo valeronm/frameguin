@@ -169,7 +169,7 @@ pub fn ready<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
-/// The block [`Gauge`] answers with.
+/// The block [`Gauge`] answers with unless given another.
 pub fn block() -> BatteryInfo {
     BatteryInfo {
         state: BatteryState {
@@ -191,12 +191,16 @@ pub fn block() -> BatteryInfo {
 
 /// A pack that answers its block, and its condition unless told not to.
 pub struct Gauge {
+    pub info: BatteryInfo,
     pub answering: bool,
 }
 
 impl Default for Gauge {
     fn default() -> Self {
-        Self { answering: true }
+        Self {
+            info: block(),
+            answering: true,
+        }
     }
 }
 
@@ -206,7 +210,7 @@ impl Pack for Gauge {
     }
 
     fn info(&self) -> Option<BatteryInfo> {
-        Some(block())
+        Some(self.info.clone())
     }
 
     fn condition(&self) -> Option<BatteryCondition> {
@@ -599,6 +603,9 @@ pub struct Connectors {
     /// Answers for any port asked for rather than refusing one past the
     /// last, which is what a board does that reads past its own array.
     pub refusing_none: bool,
+    /// Ports whose entry is other than [`port`]'s. One that carries registers
+    /// has its controller answer with those.
+    pub entries: BTreeMap<u8, PortReading>,
     /// A port with a device drawing power through it.
     pub sink: Option<u8>,
     /// Ports carrying video.
@@ -606,7 +613,7 @@ pub struct Connectors {
     /// Ports whose entry the EC refuses, set after detection, since its
     /// walk stops at the first refused entry.
     pub refusing_states: Mutex<Vec<u8>>,
-    /// What every port's register span reads as.
+    /// What a port's register span reads as where its entry carries none.
     pub registers: PortRegisters,
     /// Ports whose controller answers other than the EC's entry for them.
     pub live: Vec<(u8, PortReading)>,
@@ -656,11 +663,15 @@ impl Connectors {
     }
 
     fn entry(&self, index: u8) -> PortReading {
-        let mut reading = port(index);
+        let mut reading = self
+            .entries
+            .get(&index)
+            .cloned()
+            .unwrap_or_else(|| port(index));
         if self.sink == Some(index) {
             reading.partner = PortPartner::Sink;
         }
-        reading.video = self.video.contains(&index);
+        reading.video |= self.video.contains(&index);
         reading
     }
 
@@ -680,6 +691,7 @@ impl Default for Connectors {
             controllers: 2,
             count: 4,
             refusing_none: false,
+            entries: BTreeMap::new(),
             sink: None,
             video: Vec::new(),
             refusing_states: Mutex::new(Vec::new()),
@@ -766,7 +778,7 @@ impl PdPorts for Connectors {
             vconn: reading.vconn,
             cc: reading.cc,
             epr_active: reading.epr == Epr::Active,
-            registers: self.registers,
+            registers: reading.registers.unwrap_or(self.registers),
         })
     }
 
