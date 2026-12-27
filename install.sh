@@ -218,6 +218,8 @@ systemctl enable frameguin-restore.service
 systemctl enable frameguin-sleep.service
 # Pick up the new bus policy without restarting the bus.
 systemctl reload dbus 2>/dev/null || busctl call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig || true
+# polkit misses an action whose directory did not exist when it started.
+[ "$share" = /usr/share ] || systemctl try-reload-or-restart polkit.service || true
 # A daemon left running would go on serving the old build. The fingerprint
 # blink's switch needs one up even where none ran, and no client may be there
 # to bring it.
