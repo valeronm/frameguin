@@ -475,6 +475,7 @@ Framework's own addition beside the charge limit, in `battery_extender.c`.
 | Charger registers while charging, uncapped and at a 50 % charge current limit | state CHARGE under the charge current loop; MaxSystemVoltage 18040 mV, ChargeCurrentLimit 4640 mA uncapped and 2320 mA capped: the pack's request, and the cap's share of it |
 | Charger registers below the charge limit | as with no limit |
 | Charger registers held at the charge limit | state VSYS under the MaxSystemVoltage loop, ChargeCurrentLimit 0, MaxSystemVoltage 7 to 10 mV above the pack and no current; just after the stop it sits at the pack's still-raised voltage, 113 mV above, and follows the pack down |
+| Pack at 79 % under a 70 % charge limit, a 100 W charger attached | discharging at 350 to 440 mA, the laptop's whole draw at light load |
 | Charging near 70 % under a 2 A contract | state CHARGE under the adapter current limit loop, at 1900 mA; the pack gets 1624 to 1798 mA whether the charger is told 2320 mA or 4640 mA |
 | Charging near 70 % under a 20 V 5 A contract, uncapped | state CHARGE, the loop flipping between the adapter current limit, at 4748 mA, and the charge current; the pack gets 4344 to 4564 mA of the 4640 mA it asks for |
 | Under a changing processor load, by contract | 20 V 1.1 A: the pack's current swings between −2524 and +828 mA; 2 A: from about +1900 mA down to −1395 mA; 20 V 5 A at a 50 % cap: +2293 mA, dipping to +876 mA. Below zero the state stays CHARGE under the adapter current limit loop |
