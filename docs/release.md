@@ -19,31 +19,31 @@ same `install.sh`, as the Homebrew cask is, stays a patch.
 bumped version; `cargo check --workspace` is the cheapest. The tarball build
 passes `--locked`, so a stale lock stops it.
 
-**3. Check the screenshots.** A change that moves the window is supposed to
-re-shoot in its own commit, so this is the backstop rather than the step that
-does it:
-
-```sh
-git diff "$(git describe --tags --abbrev=0)"..HEAD -- app/src/window/ app/src/report/ app/src/tray.rs
-```
-
-Those are the files that draw what the screenshots show. A non-empty diff
-means taking them again:
+**3. Take the screenshots.** Run the script at every release, whatever changed:
 
 ```sh
 dev/screenshots.sh
+git status --short docs/screenshots
 ```
 
 It runs the app against the fake daemon's `screenshots` machine, so the
-readings are the same every time and what changes in a picture is the app. It
-needs GNOME Shell and its AppIndicator extension, with the Ubuntu Sans font
-and the Yaru-blue-dark icon theme installed for all users, and takes the
-pictures in a session of its own beside the desktop's. Look at each picture
-it changed before committing it: the script clicks the tabs by where they
-sit, so a tab added or moved shows up as the wrong page.
+readings are the same every time, and a picture whose pixels did not change is
+written as the same file. What git lists was changed by the app, or by a newer
+GNOME Shell, GTK, font or icon theme. Look at each of those pictures before
+committing it: the script clicks the tabs by where they sit, so a tab added or
+moved shows up as the wrong page.
+
+The script needs GNOME Shell and its AppIndicator extension, with the Ubuntu
+Sans font and the Yaru-blue-dark icon theme installed for all users, and takes
+the pictures in a session of its own beside the desktop's.
 
 `hardware.png` is taken by hand, since the fake daemon lists no mainboard,
-memory, storage or Wi-Fi. An agent stops there and hands back.
+memory, storage or Wi-Fi. A non-empty diff of the window's own files means
+taking it again, where an agent stops and hands back:
+
+```sh
+git diff "$(git describe --tags --abbrev=0)"..HEAD -- app/src/report/mod.rs app/src/report/parts.rs modelview/src/part.rs
+```
 
 **4. Check the comparison.** The other tools release on their own
 schedule, so their columns in [`comparison.md`](comparison.md) are

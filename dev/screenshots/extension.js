@@ -2,6 +2,7 @@
 // clicks from one.
 
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -59,11 +60,15 @@ function windowTitled(title) {
         global.display.list_all_windows().find(window => window.title === title));
 }
 
+// The shell writes the time into the PNG, which would make a picture whose
+// pixels did not change a different file.
 async function save(path, take) {
-    const stream = Gio.File.new_for_path(path)
-        .replace(null, false, Gio.FileCreateFlags.NONE, null);
-    await take(new Shell.Screenshot(), stream);
-    stream.close(null);
+    const taken = Gio.MemoryOutputStream.new_resizable();
+    await take(new Shell.Screenshot(), taken);
+    taken.close(null);
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_stream(
+        Gio.MemoryInputStream.new_from_bytes(taken.steal_as_bytes()), null);
+    pixbuf.savev(path, 'png', [], []);
 }
 
 export default class Screenshots extends Extension {
