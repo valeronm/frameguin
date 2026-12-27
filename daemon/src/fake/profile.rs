@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use frameguin_contract::{
     BatteryControl, Board, Cable, CableKind, CableLatency, CableRating, CableSpeed, ChargeLimiter,
-    ClickForce, CurvePoint, DataRole, DeckState, FanCurve, PartKind, PassiveLatency, PdContract,
-    Platform, PortPartner, PortReading, PortRegisters, PowerLedControl, PowerLedLevel, PowerRole,
-    SupplyKind, ThermalControl, TouchpadControl, VENDOR,
+    ClickForce, CurvePoint, DataRole, DeckState, DeviceError, FanCurve, PartKind, PassiveLatency,
+    PdContract, Platform, PortPartner, PortReading, PortRegisters, PowerLedControl, PowerLedLevel,
+    PowerRole, SupplyKind, ThermalControl, TouchpadControl, VENDOR,
 };
 use frameguin_hardware::device::battery::Battery;
 use frameguin_hardware::device::charging_led::ChargingLed;
@@ -170,9 +170,10 @@ pub(crate) fn names() -> impl Iterator<Item = &'static str> {
         .chain([OTHER_VENDOR, SCREENSHOTS])
 }
 
-pub(crate) fn detected(name: &str, refusing_writes: bool) -> Option<Detected> {
+/// None for a name that is no machine's.
+pub(crate) fn detected(name: &str, refusing_writes: bool) -> Option<Result<Detected, String>> {
     if name == OTHER_VENDOR {
-        return Some(other_vendor());
+        return Some(Ok(other_vendor()));
     }
     if name == SCREENSHOTS {
         return Some(screenshots(refusing_writes));
@@ -180,7 +181,7 @@ pub(crate) fn detected(name: &str, refusing_writes: bool) -> Option<Detected> {
     BOARDS
         .iter()
         .find(|(board, _)| *board == name)
-        .map(|(_, shape)| Stubs::on(shape, refusing_writes).machine(shape))
+        .map(|(_, shape)| Ok(Stubs::on(shape, refusing_writes).machine(shape)))
 }
 
 /// Both holders answer, so a mirror keeps what it is given for the run.
@@ -315,7 +316,7 @@ impl Stubs {
 /// The readings have to agree with one another: the charger on port 2, the
 /// left rear, holds the pack at its limit, and the fan turns at what its curve
 /// asks at the stub's 67 °C.
-fn screenshots(refusing: bool) -> Detected {
+fn screenshots(refusing: bool) -> Result<Detected, String> {
     const LIMIT: u8 = 70;
     let shape = Shape {
         port_off: None,
@@ -345,26 +346,32 @@ fn screenshots(refusing: bool) -> Detected {
     stubs.hub.devices.clear();
 
     let detected = stubs.machine(&shape);
-    set(&detected.devices);
-    detected
+    set(&detected.devices)?;
+    Ok(detected)
 }
 
 /// What the hardware does not read back is set through the devices' own
-/// setters; a setting the stubs are refusing is left unset.
-fn set(devices: &Devices) {
+/// setters. The pictures would show the machine without a refused setting.
+fn set(devices: &Devices) -> Result<(), String> {
     if let Some(battery) = &devices.battery {
-        let _ = ready(battery.set_charge_current_limit(cap(2_320)));
+        ready(battery.set_charge_current_limit(cap(2_320)))
+            .map_err(refused("charge current limit"))?;
     }
     if let Some(touchpad) = &devices.touchpad {
-        let _ = ready(touchpad.set_haptic_intensity(75));
-        let _ = ready(touchpad.set_click_force(ClickForce::Medium));
+        ready(touchpad.set_haptic_intensity(75)).map_err(refused("haptic intensity"))?;
+        ready(touchpad.set_click_force(ClickForce::Medium)).map_err(refused("click force"))?;
     }
     if let Some(power_led) = &devices.power_led {
-        let _ = ready(power_led.set_fingerprint_blink(true));
+        ready(power_led.set_fingerprint_blink(true)).map_err(refused("fingerprint blink"))?;
     }
     if let Some(thermal) = &devices.thermal {
-        let _ = ready(thermal.set_fan_curve(Some(performance())));
+        ready(thermal.set_fan_curve(Some(performance()))).map_err(refused("fan curve"))?;
     }
+    Ok(())
+}
+
+fn refused(setting: &str) -> impl FnOnce(DeviceError) -> String {
+    move |e| format!("the {SCREENSHOTS} machine's {setting} was refused: {e}")
 }
 
 /// The app names a curve Performance only where every point matches

@@ -96,8 +96,13 @@ fn main() -> ExitCode {
     let Some(args) = parse(std::env::args().skip(1)) else {
         return usage();
     };
-    let Some(detected) = profile::detected(&args.board, args.refusing_writes) else {
-        return usage();
+    let detected = match profile::detected(&args.board, args.refusing_writes) {
+        Some(Ok(detected)) => detected,
+        Some(Err(e)) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+        None => return usage(),
     };
     if std::env::var_os(BUS_ADDRESS).is_none() {
         eprintln!("{BUS_ADDRESS} is not set: the fake daemon runs only on a private bus");
