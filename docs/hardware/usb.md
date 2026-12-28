@@ -71,9 +71,11 @@ Every heading in the file appears here.
 - The Laptop 13 Pro's input cover takes no standalone kit, a mismatch in
   geometry and in the flat cable, so its reader is sold only in the Laptop
   13 Pro Input Cover Kit. That cover fits every Laptop 13, and every
-  mainboard fits either chassis. Consequence: the board cannot name the kit
-  either, and the haptic touchpad, which ships only in that cover, settles
-  it.
+  mainboard fits either chassis. Consequence: on a Laptop 13 the board
+  cannot name the kit either, and the haptic touchpad, which no other Laptop
+  13 cover has, settles it. The Laptop 16's haptic touchpad carries
+  [the same id](touchpad.md#identity), so there the touchpad says nothing of
+  the kit and the board names it.
 - The Laptop 12 is the exception twice: the 13th Gen Intel board has no
   reader, and the Core Series 3 refresh carries a FocalTech sensor, vendor
   id `2808`. libfprint 1.94.100 added four FocalTech product ids, and which

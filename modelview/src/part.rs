@@ -116,13 +116,28 @@ fn key(part: &Identity) -> (PartKind, &str) {
     (part.kind, key)
 }
 
-/// The haptic touchpad ships in no other input cover.
-const PRO_INPUT_COVER_TOUCHPAD: &str = "hid:093a:1343";
+/// On a Laptop 13 it ships only in the Pro's input cover; the Laptop 16's
+/// haptic touchpad announces the same id.
+const HAPTIC_TOUCHPAD: &str = "hid:093a:1343";
 
-fn has_pro_input_cover(parts: &[Identity]) -> bool {
+fn has_haptic_touchpad(parts: &[Identity]) -> bool {
     parts
         .iter()
-        .any(|part| key(part) == (PartKind::Touchpad, PRO_INPUT_COVER_TOUCHPAD))
+        .any(|part| key(part) == (PartKind::Touchpad, HAPTIC_TOUCHPAD))
+}
+
+fn haptic_touchpad(platform: Platform) -> Option<Catalog> {
+    match platform.series()? {
+        Series::Laptop13 => Some(listed(
+            "Laptop 13 Pro Input Cover Frame",
+            Some("https://frame.work/products/laptop13pro-input-cover-frame"),
+        )),
+        Series::Laptop16 => Some(listed(
+            "Laptop 16 One Piece Touchpad Module - Haptic",
+            Some("https://frame.work/products/laptop16-touchpad-module-haptic"),
+        )),
+        Series::Laptop12 | Series::Desktop => None,
+    }
 }
 
 fn mainboard(platform: Platform) -> Option<Catalog> {
@@ -198,9 +213,10 @@ pub fn mainboard_name(platform: Platform) -> &'static str {
 /// The marketplace entry for a part. Curated from Framework's own listings,
 /// trademark marks left off; a part with no entry is shown under its own
 /// words, and an entry is never guessed from a resemblance, since a wrong
-/// name reads exactly like a right one. The platform, or the `parts` it is
-/// fitted beside, settles a part whose own identifier does not distinguish
-/// what it is listed for.
+/// name reads exactly like a right one. The platform settles a part whose
+/// own identifier does not distinguish what it is listed for, and the
+/// `parts` it is fitted beside where the platform leaves more than one
+/// possible listing.
 #[must_use]
 pub fn catalog(part: &Identity, parts: &[Identity], platform: Platform) -> Option<Catalog> {
     match key(part) {
@@ -224,11 +240,7 @@ pub fn catalog(part: &Identity, parts: &[Identity], platform: Platform) -> Optio
             "Laptop 16 Battery - 85Wh",
             Some("https://frame.work/products/16-battery"),
         )),
-        // The haptic touchpad is sold only fitted to the input cover frame.
-        (PartKind::Touchpad, PRO_INPUT_COVER_TOUCHPAD) => Some(listed(
-            "Laptop 13 Pro Input Cover Frame",
-            Some("https://frame.work/products/laptop13pro-input-cover-frame"),
-        )),
+        (PartKind::Touchpad, HAPTIC_TOUCHPAD) => haptic_touchpad(platform),
         // One listing per generation, each a variant of the same page.
         (PartKind::Camera, "usb:32ac:001c") => Some(listed(
             "Webcam Module (2nd Gen)",
@@ -241,15 +253,18 @@ pub fn catalog(part: &Identity, parts: &[Identity], platform: Platform) -> Optio
         // The sensor is Goodix's part, carrying one id in every kit. The
         // Laptop 13 Pro's input cover takes no standalone kit and fits any
         // Laptop 13 with any mainboard.
-        (PartKind::Fingerprint, "usb:27c6:609c") if has_pro_input_cover(parts) => Some(listed(
-            "Laptop 13 Pro Input Cover Kit",
-            Some("https://frame.work/products/laptop13pro-input-cover-kit"),
-        )),
         (PartKind::Fingerprint, "usb:27c6:609c") if platform.series() == Some(Series::Laptop13) => {
-            Some(listed(
-                "Laptop 13 Fingerprint Reader Kit",
-                Some("https://frame.work/products/fingerprint-reader-kit?v=FRANTD0001"),
-            ))
+            Some(if has_haptic_touchpad(parts) {
+                listed(
+                    "Laptop 13 Pro Input Cover Kit",
+                    Some("https://frame.work/products/laptop13pro-input-cover-kit"),
+                )
+            } else {
+                listed(
+                    "Laptop 13 Fingerprint Reader Kit",
+                    Some("https://frame.work/products/fingerprint-reader-kit?v=FRANTD0001"),
+                )
+            })
         }
         (PartKind::Fingerprint, "usb:27c6:609c") if platform.series() == Some(Series::Laptop16) => {
             Some(listed(
@@ -671,7 +686,7 @@ fn write_rows(out: &mut String, indent: usize, rows: &[(impl AsRef<str>, String)
 #[cfg(test)]
 mod tests {
     use frameguin_contract::{
-        Detail, Firmware, FirmwareKind, Identity, PartKind, Platform, VENDOR,
+        Detail, Firmware, FirmwareKind, Identity, PartKind, Platform, Series, VENDOR,
     };
 
     use super::{
@@ -832,6 +847,41 @@ mod tests {
         for platform in [here(), Platform::Laptop13Gen13] {
             let sold = catalog(&reader, &pro_cover, platform).unwrap();
             assert_eq!(sold.model, "Laptop 13 Pro Input Cover Kit");
+        }
+    }
+
+    #[test]
+    fn the_haptic_touchpad_is_the_product_of_the_board_s_series() {
+        let touchpad = part(PartKind::Touchpad, "hid:093a:1343");
+        for platform in Platform::ALL {
+            let sold = catalog(&touchpad, &[], platform).map(|sold| (sold.model, sold.url));
+            let expected = match platform.series() {
+                Some(Series::Laptop13) => Some((
+                    "Laptop 13 Pro Input Cover Frame",
+                    Some("https://frame.work/products/laptop13pro-input-cover-frame"),
+                )),
+                Some(Series::Laptop16) => Some((
+                    "Laptop 16 One Piece Touchpad Module - Haptic",
+                    Some("https://frame.work/products/laptop16-touchpad-module-haptic"),
+                )),
+                Some(Series::Laptop12 | Series::Desktop) | None => None,
+            };
+            assert_eq!(sold, expected, "{platform:?}");
+        }
+    }
+
+    #[test]
+    fn a_reader_beside_the_haptic_touchpad_is_the_kit_of_the_board_s_series() {
+        let reader = part(PartKind::Fingerprint, "usb:27c6:609c");
+        let parts = [part(PartKind::Touchpad, "hid:093a:1343"), reader.clone()];
+        for platform in Platform::ALL {
+            let sold = catalog(&reader, &parts, platform).map(|sold| sold.model);
+            let expected = match platform.series() {
+                Some(Series::Laptop13) => Some("Laptop 13 Pro Input Cover Kit"),
+                Some(Series::Laptop16) => Some("Laptop 16 Fingerprint Reader Kit"),
+                Some(Series::Laptop12 | Series::Desktop) | None => None,
+            };
+            assert_eq!(sold, expected, "{platform:?}");
         }
     }
 

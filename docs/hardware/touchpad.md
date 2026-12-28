@@ -35,6 +35,9 @@ Every heading in the file appears here.
   is the HID vendor id. `Touchpad::detect` keys on it and the product id
   rather than on the board, so a haptic pad retrofitted into an older
   laptop is recognized.
+- The Laptop 13 Pro's pad and the Laptop 16's carry the same ids.
+  Consequence: the ids cannot name the product the pad is sold in, and the
+  board has to.
 - The standard touchpad usage, page `0x0D` usage `0x05`, does not single
   the pad out: a USB receiver for wireless mice and keyboards can declare a
   touchpad collection too, with neither of the reports below.
