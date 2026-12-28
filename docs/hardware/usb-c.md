@@ -363,9 +363,9 @@ answers.
   `GET_CABLE_PROPERTY`, which this board's controllers also answer: that
   route runs through debugfs and a connector-to-port map, its speed field
   reads `0x7820` for the cable above — 480 Mb/s encoded one nibble high —
-  where the same controller encodes 10 Gb/s correctly, it carries neither
-  the 50 V rating nor EPR, and asked about a connector with no cable it
-  fails and the kernel logs `unknown error 256`.
+  where the board's other controller encodes another cable's 10 Gb/s
+  correctly, it carries neither the 50 V rating nor EPR, and asked about a
+  connector with no cable it fails and the kernel logs `unknown error 256`.
 
 ## Attached devices
 

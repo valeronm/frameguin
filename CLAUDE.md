@@ -193,7 +193,7 @@ it and the non-obvious constraints.
   `model::reading`'s, one pass over the controls with no GTK in it, so a
   second front end reads the machine the same way; what stays here is who
   is subscribed and when to read. What a view wants — the
-  pack's block, its condition, the USB-C ports — is a field in its `Request` rather
+  pack's block, its condition, the USB-C ports — is a flag in its `Request` rather
   than a parameter, so a view showing none of them costs none of them, and
   each arrives as None where nothing asked, where the ask failed, and where
   the board has no such device alike. A window subscribes before it fills and
@@ -220,9 +220,9 @@ it and the non-obvious constraints.
   the rule both timers and subscriptions obey, that nothing repeats while its
   widget is off screen: `while_mapped` takes what `acquire` returns on map and
   drops it on unmap, so stopping is a `Drop` rather than something each caller
-  remembers. `raise.rs` is what the tray does to the app's windows, kept
-  apart from the GTK calls so it is testable without a window, and
-  `kwin.rs` with `kwin/` where the main window comes back to.
+  remembers. `raise.rs` is what the tray does to the app's windows, its
+  decisions in functions that make no GTK call, so they are testable without
+  a window, and `kwin.rs` with `kwin/` where the main window comes back to.
   `about.rs` is the report and the dialog that renders it,
   `settings.rs` the app's own preferences file, held once in `AppState`
   since each save writes the whole file,
@@ -475,24 +475,27 @@ it and the non-obvious constraints.
   anyway. The writes this applies to are state assertions rather than
   gestures, so re-asserting one already in force costs nothing either.
 - **A factory value no command restores is saved before it is overwritten,
-  and the write is refused where it cannot be.** It is the one record that
-  does gate a write, through `Store::save`: the fan's factory start is
-  readable only until the first shift, and a write that lost it would leave
-  no way back short of an EC restart. It is kept for the EC build it was read
-  from rather than under a `Lifetime`: an EC boot is told by clocks, which
-  can be wrong either way, and a moved start taken for the factory's would
-  overwrite the real one. The shift itself is never stored as a fact —
-  `fan_start` derives it from that record and what the EC holds.
+  and the write is refused where it cannot be.** It gates the write through
+  `Store::save`: the fan's factory start is readable only until the first
+  shift, and a write that lost it would leave no way back short of an EC
+  restart. The one other record that gates a write is the fan curve's switch,
+  saved before the curve's first fan write, since the service's stop hands
+  the fans back only where the switch is on. The factory start is kept for
+  the EC build it was read from rather than under a `Lifetime`: an EC boot is
+  told by clocks, which can be wrong either way, and a moved start taken for
+  the factory's would overwrite the real one. The shift itself is never stored
+  as a fact — `fan_start` derives it from that record and what the EC holds.
 - D-Bus types name the value, not either end's convenience: a percentage is
   `y` (`u8`), never GTK's f64. The daemon validates every argument because
   any client can call it — an app-side clamp is UI convenience, not the check.
 - In `Daemon`'s `#[interface]` impl the signature carries meaning: `async`
-  means the method awaits polkit, `fdo::Result` that it can fail — neither
-  implies it touches the hardware. zbus boxes sync and async alike, so never
-  reach for `async` to get concurrency. A `Served<Device>` interface is
-  `async` throughout, the control trait it forwards to being async for the
-  bus's sake; there a setter is told by taking its device from
-  `Served::authorized`.
+  means the method awaits a reply over the bus, polkit's or, in
+  `get_fingerprint_service_installed`, the bus daemon's; `fdo::Result` means
+  that it can fail. Neither implies it touches the hardware. zbus boxes sync
+  and async alike, so never reach for `async` to get concurrency. A
+  `Served<Device>` interface is `async` throughout, the control trait it
+  forwards to being async for the bus's sake; there a setter is told by taking
+  its device from `Served::authorized`.
 - The daemon's connection runs on one executor thread and every hardware call
   blocks rather than awaits, so a slow one stalls every other task on that
   connection. Detection — the pinctrl walk for the touchscreen's pad, the EC

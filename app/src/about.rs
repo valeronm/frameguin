@@ -157,13 +157,12 @@ pub(crate) async fn debug_info() -> String {
             }
             Ok((version, path)) => {
                 out.push_str(&format!("daemon: {version} ({path})\n"));
-                // The unit state and service files are left out: a daemon that
-                // answered has just named its own version and path.
-                // Only where the daemon answered: this goes to the same
-                // service, so asking again after a failure buys nothing but
-                // another activation timeout — up to 25 seconds with a unit
-                // installed that never takes the name.
-                // In the order the daemon answered, which is the journal's too.
+                // The unit state and service files add nothing to a daemon that
+                // has just named its own version and path.
+                // `get_devices` goes to the same service as `get_build`, and
+                // asking again after a failed call buys only another activation
+                // timeout: up to 25 seconds with a unit installed that never
+                // takes the name.
                 match bus.frameguin.get_devices().await {
                     Ok(parts) => out.push_str(&part::listing(&parts)),
                     Err(e) => out.push_str(&line("parts", Err(e))),
