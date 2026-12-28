@@ -19,7 +19,7 @@ use frameguin_contract::{self as contract, Board, DeviceError, DeviceResult, Pla
 use framework_lib::chromium_ec::command::{EcCommands, EcRequestRaw};
 use framework_lib::chromium_ec::commands::{
     DeckStateMode, EcRequestDeckState, EcRequestGetPdPortState, EcRequestGetUptimeInfo,
-    EcRequestReadPdVersionV0, EcRequestReadPdVersionV1, FpLedBrightnessLevel,
+    EcRequestGetVersion, EcRequestReadPdVersionV0, EcRequestReadPdVersionV1, FpLedBrightnessLevel,
 };
 use framework_lib::chromium_ec::i2c_passthrough::{
     MAX_I2C_CHUNK, i2c_read, i2c_read_16bit_addr, i2c_write,
@@ -28,6 +28,7 @@ use framework_lib::chromium_ec::{CrosEc, CrosEcDriver, EcError, EcResponseStatus
 use framework_lib::power;
 
 use crate::charger;
+use crate::ec_firmware::{self, RawVersions};
 use crate::ec_log::RawUptime;
 use crate::extender;
 use crate::lifetime::EcBoot;
@@ -113,6 +114,17 @@ pub trait EcLogEc: Send + Sync {
     /// Whether the EC holds a record of a crash. On firmware with version 0
     /// of the command alone, asking marks the record as read by the host.
     fn panic_recorded(&self) -> DeviceResult<bool>;
+}
+
+/// What the EC reports of its two firmware copies and the hardware under them.
+pub trait EcFirmwareEc: Send + Sync {
+    fn versions(&self) -> DeviceResult<RawVersions>;
+    /// The running copy's build-info string.
+    fn build_info(&self) -> DeviceResult<String>;
+    /// `ec_response_get_chip_info`.
+    fn chip_info(&self) -> DeviceResult<Vec<u8>>;
+    /// `ec_response_board_version`.
+    fn board_version(&self) -> DeviceResult<Vec<u8>>;
 }
 
 /// What the thermal device needs of the EC: the memmap's thermal bytes, a
@@ -556,6 +568,37 @@ impl EcLogEc for Ec {
     fn panic_recorded(&self) -> DeviceResult<bool> {
         let record = self.ec().get_panic_info().map_err(device_error)?;
         Ok(!record.is_empty())
+    }
+}
+
+impl EcFirmwareEc for Ec {
+    /// Not `framework_lib`'s `flash_version`, which first notifies the EC of
+    /// a flash access: on `hx20` and `hx30` that turns an LED driver off.
+    fn versions(&self) -> DeviceResult<RawVersions> {
+        let answer = EcRequestGetVersion {}
+            .send_command(&self.ec())
+            .map_err(device_error)?;
+        Ok(RawVersions {
+            ro: answer.version_string_ro,
+            rw: answer.version_string_rw,
+            running: answer.current_image,
+        })
+    }
+
+    fn build_info(&self) -> DeviceResult<String> {
+        self.version().map_err(device_error)
+    }
+
+    fn chip_info(&self) -> DeviceResult<Vec<u8>> {
+        self.ec()
+            .send_command(ec_firmware::CHIP_INFO_COMMAND, 0, &[])
+            .map_err(device_error)
+    }
+
+    fn board_version(&self) -> DeviceResult<Vec<u8>> {
+        self.ec()
+            .send_command(ec_firmware::BOARD_VERSION_COMMAND, 0, &[])
+            .map_err(device_error)
     }
 }
 

@@ -21,6 +21,8 @@ Every heading in the file appears here.
 - [EC restarts](#ec-restarts)
 - [Forced power-offs](#forced-power-offs)
 - [The crash record](#the-crash-record)
+- [The two firmware copies](#the-two-firmware-copies)
+- [The chip and the board revision](#the-chip-and-the-board-revision)
 - [Which board the EC tree calls this machine](#which-board-the-ec-tree-calls-this-machine)
 - [Open](#open)
 - [Sources](#sources)
@@ -137,6 +139,54 @@ and nothing where it holds no record.
   takes a flag that leaves it unmarked, which `framework_lib`'s
   `get_panic_info` sets wherever the firmware has that version.
 
+## The two firmware copies
+
+The flash holds an RO and an RW copy of the firmware, and the EC runs one of
+them. `EC_CMD_GET_VERSION` answers both version strings and which copy runs.
+
+- The running copy's version comes from memory and the other's from flash
+  (`system_get_image_data`), so a copy flashed since the EC started shows
+  its new version only where it is not the one running.
+- A copy whose flash cannot be read, or that holds no firmware, is answered
+  as an empty string: the EC takes a version only from between two marker
+  words matching its own.
+- On `hx20` and `hx30` one of the pins the EC reaches the flash over, GPIO56,
+  is otherwise a PWM output. The host switches it over with
+  `EC_CMD_FLASH_NOTIFIED`, which also turns an LED driver off, and
+  `framework_lib`'s `flash_version` sends it around the read. Without it the
+  flash reads as zeros, by a comment in `framework_lib`, so these two boards
+  answer an empty string for the copy that is not running. This code sends
+  `EC_CMD_GET_VERSION` alone and shows that version as unavailable.
+- On the other boards the notification does nothing for this read.
+- Two copies of one version are normal: a full flash writes both.
+- `EC_CMD_GET_BUILD_INFO` answers for the running copy alone.
+
+### Observed
+
+| Setup | Reading |
+|---|---|
+| `/sys/class/chromeos/cros_ec/version`, for which the kernel sends the same commands without the notification | both versions, equal, with RW running |
+
+## The chip and the board revision
+
+- `EC_CMD_GET_CHIP_INFO` answers a maker, a name and a revision:
+  `Nuvoton` and `npcx9m3f` on every Zephyr board, `mchp` (Microchip) and
+  `mec1701` on `hx20` and `hx30`.
+- `EC_CMD_GET_BOARD_VERSION` answers 0 to 15, from the voltage of a strap on
+  the mainboard (`board_get_version`), and an error where the voltage could
+  not be read or is above the table.
+- The number tells apart build stages of one mainboard and does not compare
+  between boards. On `hx20` and `hx30` 11 and 12 are both mass production,
+  with and without vPro. The one table in the Zephyr boards' shared `adc.c`,
+  where 10 is mass production and 12 unused, does not fit `sakura`, which
+  answers 12.
+
+### Observed
+
+| Setup | Reading |
+|---|---|
+| the kernel's version file | `Nuvoton`, `npcx9m3f`, board version 12 |
+
 ## Which board the EC tree calls this machine
 
 The firmware version string opens with the name of the board's directory
@@ -202,10 +252,14 @@ Nothing.
   comment on the timebase; `common/uptime.c`, `common/ap_reset_log.c` and
   `common/panic_output.c` for the power-off log and the crash record;
   `common/version.c` and `util/getversion.sh` for
-  the build string; each board's `src/power_sequence.c` for
+  the build string; `common/system.c` for the versions, the chip and the board
+  version; `board/hx30/host_command_customization.c` and
+  `zephyr/program/framework/src/board_host_command.c` for the flash
+  notification; `board/hx30/board.c` and `zephyr/program/framework/src/adc.c`
+  for the board version tables; each board's `src/power_sequence.c` for
   `power_chipset_init`; `zephyr/program/framework/*/project.conf` and
   `desktop_program.conf` for the family options; the README on the
   `framework-readme` branch for the codename map.
 - [FrameworkComputer/framework-system](https://github.com/FrameworkComputer/framework-system)
-  — `framework_lib/src/chromium_ec/mod.rs` for `CrosEc::new` and
-  `version_info`, `cros_ec.rs` for the memory-map read.
+  — `framework_lib/src/chromium_ec/mod.rs` for `CrosEc::new`,
+  `version_info` and `flash_version`, `cros_ec.rs` for the memory-map read.

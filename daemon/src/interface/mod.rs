@@ -9,6 +9,7 @@
 pub(crate) mod battery;
 pub(crate) mod charging_led;
 pub(crate) mod chassis;
+pub(crate) mod ec_firmware;
 pub(crate) mod ec_log;
 pub(crate) mod ports;
 pub(crate) mod power_led;
@@ -61,6 +62,7 @@ pub(crate) async fn serve_all(
         thermal,
         usb,
         ec_log,
+        ec_firmware,
     } = devices;
     server.at(OBJECT_PATH, root).await?;
     serve_one(server, &service, battery).await?;
@@ -73,7 +75,8 @@ pub(crate) async fn serve_all(
     serve_one(server, &service, privacy_switches).await?;
     serve_one(server, &service, thermal).await?;
     serve_one(server, &service, usb).await?;
-    serve_one(server, &service, ec_log).await
+    serve_one(server, &service, ec_log).await?;
+    serve_one(server, &service, ec_firmware).await
 }
 
 #[derive(Clone, Copy)]

@@ -13,6 +13,7 @@ use frameguin_contract::{
 use frameguin_hardware::device::battery::Battery;
 use frameguin_hardware::device::charging_led::ChargingLed;
 use frameguin_hardware::device::chassis::Chassis;
+use frameguin_hardware::device::ec_firmware::EcFirmwareDevice;
 use frameguin_hardware::device::ec_log::EcLogDevice;
 use frameguin_hardware::device::ports::Ports;
 use frameguin_hardware::device::power_led::PowerLed;
@@ -25,8 +26,8 @@ use frameguin_hardware::device::{Detected, Devices};
 use frameguin_hardware::mirror::Mirrors;
 use frameguin_hardware::part;
 use frameguin_hardware::testing::{
-    Connectors, Cover, EC_BOOT, EcCharger, Gauge, HOST_BOOT, Haptic, Hub, LedEc, Leds, Memory,
-    Route, Screens, Sides, Sliders, Uptime, Vents, battery_identity, cap, ccg8s_module,
+    Connectors, Copies, Cover, EC_BOOT, EcCharger, Gauge, HOST_BOOT, Haptic, Hub, LedEc, Leds,
+    Memory, Route, Screens, Sides, Sliders, Uptime, Vents, battery_identity, cap, ccg8s_module,
     display_identity, fans, mirrors, port, product, reader, ready, touchpad_identity, webcam,
 };
 
@@ -60,6 +61,7 @@ struct Shape {
     fan_duty: bool,
     throttle: bool,
     second_fan: bool,
+    firmware: fn() -> Copies,
 }
 
 const LAPTOP_13_PRO: Shape = Shape {
@@ -77,6 +79,7 @@ const LAPTOP_13_PRO: Shape = Shape {
     fan_duty: true,
     throttle: true,
     second_fan: false,
+    firmware: Copies::default,
 };
 
 const BOARDS: &[(&str, Shape)] = &[
@@ -98,6 +101,11 @@ const BOARDS: &[(&str, Shape)] = &[
             fan_duty: false,
             throttle: false,
             second_fan: false,
+            firmware: || Copies {
+                rw: "",
+                chip: Some(("mchp", "mec1701")),
+                ..running_ro("hx20_v0.0.1-7a61a89 2022-08-05 10:21:33 lotus@ip-172-26-3-226")
+            },
         },
     ),
     (
@@ -117,6 +125,9 @@ const BOARDS: &[(&str, Shape)] = &[
             fan_duty: false,
             throttle: true,
             second_fan: false,
+            firmware: || {
+                running_ro("lilac-3.0.4-9fd2b5e 2025-09-11 06:48:02 lotus@ip-172-26-3-226")
+            },
         },
     ),
     (
@@ -136,6 +147,9 @@ const BOARDS: &[(&str, Shape)] = &[
             fan_duty: true,
             throttle: true,
             second_fan: false,
+            firmware: || {
+                running_ro("sunflower-3.0.7-4c1e0aa 2025-10-20 08:15:27 lotus@ip-172-26-3-226")
+            },
         },
     ),
     (
@@ -155,9 +169,23 @@ const BOARDS: &[(&str, Shape)] = &[
             fan_duty: false,
             throttle: false,
             second_fan: true,
+            firmware: || {
+                running_ro("lotus-3.0.6-b18f3d2 2025-03-18 03:57:44 lotus@ip-172-26-3-226")
+            },
         },
     ),
 ];
+
+fn running_ro(build_info: &'static str) -> Copies {
+    let version = build_info.split_whitespace().next().unwrap_or_default();
+    Copies {
+        ro: version,
+        rw: version,
+        running: 1,
+        build_info: Some(build_info),
+        ..Copies::default()
+    }
+}
 
 const OTHER_VENDOR: &str = "other-vendor";
 
@@ -299,6 +327,7 @@ impl Stubs {
             thermal: Thermal::new(Arc::new(self.vents), &mirrors, shape.platform),
             usb: Usb::new(Arc::new(self.hub)),
             ec_log: EcLogDevice::new(Arc::new(Uptime::default())),
+            ec_firmware: EcFirmwareDevice::new(Arc::new((shape.firmware)())),
         };
         Detected {
             board: Board::new(
@@ -459,6 +488,7 @@ fn other_vendor() -> Detected {
             thermal: None,
             usb: None,
             ec_log: None,
+            ec_firmware: None,
         },
         parts: Vec::new(),
         restore: holding().restore(),

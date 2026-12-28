@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use async_io::Async;
 use frameguin_contract::{
     BatteryFeature, Board, ChargeCurrentLimit, ChargeLimiter, ChargingLedFeature, ChargingLedSide,
-    ChassisFeature, ClickForce, CurvePoint, CurveSetting, DeckMode, DeckState, DeviceError,
+    ChassisFeature, ClickForce, CurvePoint, CurveSetting, DeckMode, DeckState, DeviceError, EcCopy,
     FanCurve, OffRefusal, Platform, PortMask, PortPartner, PowerLedControl, PowerLedFeature,
     PowerLedLevel, PowerOffCause, ResetReason, Temperature, ThermalFeature, Throttle, VENDOR,
 };
@@ -17,6 +17,7 @@ use frameguin_hardware::device::Devices;
 use frameguin_hardware::device::battery::Battery;
 use frameguin_hardware::device::charging_led::ChargingLed;
 use frameguin_hardware::device::chassis::Chassis;
+use frameguin_hardware::device::ec_firmware::EcFirmwareDevice;
 use frameguin_hardware::device::ec_log::EcLogDevice;
 use frameguin_hardware::device::ports::Ports;
 use frameguin_hardware::device::power_led::{Blink, PowerLed};
@@ -29,8 +30,8 @@ use frameguin_hardware::mirror::Mirrors;
 use frameguin_hardware::part::Identity;
 use frameguin_hardware::restore::Restore;
 use frameguin_hardware::testing::{
-    Connectors, Cover, EC_BOOT, EXTENDER, EcCharger, FanWrite, Gauge, Haptic, Hub, LedEc, Leds,
-    Log, Memory, ONE_MONITOR, OTHER_SYSTEMS, Route, Screens, Sides, Sliders, Uptime, Vents,
+    Connectors, Copies, Cover, EC_BOOT, EXTENDER, EcCharger, FanWrite, Gauge, Haptic, Hub, LedEc,
+    Leds, Log, Memory, ONE_MONITOR, OTHER_SYSTEMS, Route, Screens, Sides, Sliders, Uptime, Vents,
     battery_identity, block, cap, display_identity, mirrors, product, ready, touchpad_identity,
     writes,
 };
@@ -109,6 +110,10 @@ impl Machine {
             thermal: Thermal::new(self.vents.clone(), mirrors, Platform::Laptop13ProUltra3),
             usb: Usb::new(Arc::new(Hub::default())),
             ec_log: EcLogDevice::new(Arc::new(Uptime::default())),
+            ec_firmware: EcFirmwareDevice::new(Arc::new(Copies {
+                ro: "",
+                ..Copies::default()
+            })),
         }
     }
 }
@@ -318,6 +323,13 @@ fn every_getter_answers_through_its_proxy() {
         assert_eq!(log.crashed, Some(false));
         assert_eq!(log.power_offs[0].cause, PowerOffCause::Overheating);
         assert_eq!(log.power_offs[0].at - log.started, 300);
+        let firmware = p.ec_firmware.get_firmware().await.unwrap();
+        assert_eq!(firmware.running, Some(EcCopy::Rw));
+        assert_eq!(firmware.ro_version, None);
+        assert_eq!(firmware.rw_version.as_deref(), Some("sakura-3.0.4-34ebc93"));
+        assert_eq!(firmware.build.unwrap().built, "2026-07-14 09:12:40");
+        assert_eq!(firmware.chip.unwrap().model, "npcx9m3f");
+        assert_eq!(firmware.board_revision, Some(12));
         let layout = p.thermal.get_layout().await.unwrap();
         assert_eq!(layout.fans, [0]);
         assert_eq!(
@@ -869,6 +881,7 @@ fn a_device_detection_did_not_find_is_not_on_the_bus() {
         assert!(p.thermal.get_state().await.is_ok());
         assert!(p.usb.get_attached().await.is_ok());
         assert!(p.ec_log.get_log().await.is_ok());
+        assert!(p.ec_firmware.get_firmware().await.is_ok());
     });
 }
 

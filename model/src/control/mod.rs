@@ -3,6 +3,7 @@
 pub mod battery;
 pub mod charging_led;
 pub mod chassis;
+pub mod ec_firmware;
 pub mod ec_log;
 pub mod ports;
 pub mod power_led;
@@ -16,8 +17,9 @@ use std::rc::Rc;
 
 use frameguin_contract::{
     BatteryControl, Board, BoardControl, ChargingLedControl, ChassisControl, DeviceError,
-    DeviceResult, EcLogControl, FingerprintServiceControl, PortsControl, PowerLedControl,
-    PrivacySwitchesControl, ThermalControl, TouchpadControl, TouchscreenControl, UsbControl,
+    DeviceResult, EcFirmwareControl, EcLogControl, FingerprintServiceControl, PortsControl,
+    PowerLedControl, PrivacySwitchesControl, ThermalControl, TouchpadControl, TouchscreenControl,
+    UsbControl,
 };
 
 /// Whether a device is there, decided by the device's own path: a read the
@@ -48,6 +50,7 @@ pub struct Controls<C> {
     pub thermal: Option<Rc<thermal::Thermal<C>>>,
     pub usb: Option<Rc<usb::Usb<C>>>,
     pub ec_log: Option<Rc<ec_log::EcLog<C>>>,
+    pub ec_firmware: Option<Rc<ec_firmware::EcFirmware<C>>>,
 }
 
 impl<
@@ -63,7 +66,8 @@ impl<
         + PrivacySwitchesControl
         + ThermalControl
         + UsbControl
-        + EcLogControl,
+        + EcLogControl
+        + EcFirmwareControl,
 > Controls<C>
 {
     /// Asks each control's device to detect itself. Fails only where the
@@ -92,6 +96,7 @@ impl<
             thermal: thermal::Thermal::detect(control).await?.map(Rc::new),
             usb: usb::Usb::detect(control).await?.map(Rc::new),
             ec_log: ec_log::EcLog::detect(control).await?.map(Rc::new),
+            ec_firmware: ec_firmware::EcFirmware::detect(control).await?.map(Rc::new),
             board,
         })
     }
@@ -124,6 +129,7 @@ mod tests {
         assert!(controls.thermal.is_some());
         assert!(controls.usb.is_some());
         assert!(controls.ec_log.is_some());
+        assert!(controls.ec_firmware.is_some());
     }
 
     #[test]
@@ -140,6 +146,7 @@ mod tests {
         assert!(controls.thermal.is_none());
         assert!(controls.usb.is_none());
         assert!(controls.ec_log.is_none());
+        assert!(controls.ec_firmware.is_none());
     }
 
     #[test]
@@ -158,6 +165,18 @@ mod tests {
         assert!(controls.thermal.is_some());
         assert!(controls.usb.is_some());
         assert!(controls.ec_log.is_some());
+        assert!(controls.ec_firmware.is_some());
+    }
+
+    #[test]
+    fn an_ec_without_the_uptime_command_still_has_its_firmware() {
+        let machine = Machine {
+            ec_log: Fault::failing(absent()),
+            ..Machine::default()
+        };
+        let controls = detect(&Rc::new(machine)).unwrap();
+        assert!(controls.ec_log.is_none());
+        assert!(controls.ec_firmware.is_some());
     }
 
     #[test]

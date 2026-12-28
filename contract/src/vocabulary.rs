@@ -689,6 +689,41 @@ pub struct EcLog {
     pub power_offs: Vec<PowerOff>,
 }
 
+/// One of the two firmware images the EC's flash holds.
+#[derive(Serialize, Deserialize, Type, Clone, Copy, PartialEq, Eq, Debug)]
+#[zvariant(signature = "s")]
+#[serde(rename_all = "kebab-case")]
+pub enum EcCopy {
+    Ro,
+    Rw,
+}
+
+#[derive(Serialize, Deserialize, Type, Clone, PartialEq, Eq, Debug)]
+pub struct EcBuild {
+    /// As [`Firmware::built`], and never empty.
+    pub built: String,
+    pub builder: String,
+}
+
+#[derive(Serialize, Deserialize, Type, Clone, PartialEq, Eq, Debug)]
+pub struct EcChip {
+    pub maker: String,
+    pub model: String,
+}
+
+/// The EC's firmware and what it runs on, each None where the EC would not
+/// give it. The default is an EC that gave nothing.
+#[derive(Serialize, Deserialize, Type, Clone, PartialEq, Eq, Debug, Default)]
+pub struct EcFirmware {
+    pub running: Option<EcCopy>,
+    pub ro_version: Option<String>,
+    pub rw_version: Option<String>,
+    /// The running copy's.
+    pub build: Option<EcBuild>,
+    pub chip: Option<EcChip>,
+    pub board_revision: Option<u16>,
+}
+
 /// A temperature sensor the EC reported present.
 #[derive(Serialize, Deserialize, Type, Clone, PartialEq, Eq, Debug)]
 pub struct Sensor {

@@ -16,8 +16,9 @@ use crate::fan_curve::{CurveSetting, FanCurve};
 use crate::vocabulary::{
     Attached, BatteryCondition, BatteryFeature, BatteryInfo, Board, ChargeCurrentLimit,
     ChargeLimiter, ChargingLedFeature, ChargingLedSide, ChassisFeature, ChassisState, ClickForce,
-    DeckMode, DeckState, EcLog, ExtenderState, FanDuty, PortSet, PortState, PowerLedFeature,
-    PowerLedLevel, PrivacyState, ThermalFeature, ThermalLayout, ThermalState, Thresholds, Throttle,
+    DeckMode, DeckState, EcFirmware, EcLog, ExtenderState, FanDuty, PortSet, PortState,
+    PowerLedFeature, PowerLedLevel, PrivacyState, ThermalFeature, ThermalLayout, ThermalState,
+    Thresholds, Throttle,
 };
 
 /// The machine every device is on; fixed for the implementor's run.
@@ -131,6 +132,11 @@ pub trait PrivacySwitchesControl {
 /// Read-only, and fixed for as long as the host is up.
 pub trait EcLogControl {
     async fn log(&self) -> DeviceResult<EcLog>;
+}
+
+/// Read-only. A flash changes it while the host is up.
+pub trait EcFirmwareControl {
+    async fn firmware(&self) -> DeviceResult<EcFirmware>;
 }
 
 /// The fan follows the EC's own curve, of which only the start can be set.

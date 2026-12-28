@@ -7,7 +7,7 @@
 mod battery;
 mod battery_extender;
 mod chassis;
-mod ec_log;
+mod ec;
 mod ports;
 mod privacy_switches;
 mod thermal;
@@ -223,9 +223,15 @@ async fn fill(
             privacy_switches::add(sidebar, section, feed);
         }
     }
-    if let Some(control) = &controls.ec_log {
+    if controls.ec_firmware.is_some() || controls.ec_log.is_some() {
         let section = sidebar.section("System");
-        ec_log::add(sidebar, section, control, writes);
+        ec::add(
+            sidebar,
+            section,
+            controls.ec_firmware.as_ref(),
+            controls.ec_log.as_ref(),
+            writes,
+        );
     }
     if sidebar.sections.borrow().is_empty() {
         sidebar.pages.add_child(

@@ -198,6 +198,15 @@ pub trait EcLog {
     async fn get_log(&self) -> zbus::Result<frameguin_contract::EcLog>;
 }
 
+/// Absent from the bus where the EC does not answer the version command.
+#[zbus::proxy(
+    interface = "io.github.valeronm.Frameguin1.EcFirmware",
+    gen_blocking = false
+)]
+pub trait EcFirmware {
+    async fn get_firmware(&self) -> zbus::Result<frameguin_contract::EcFirmware>;
+}
+
 /// Every device interface's proxy, dialled together: the one list of what
 /// the daemon can serve, so a caller at either end cannot hold a shorter
 /// one.
@@ -214,6 +223,7 @@ pub struct Proxies {
     pub thermal: ThermalProxy<'static>,
     pub usb: UsbProxy<'static>,
     pub ec_log: EcLogProxy<'static>,
+    pub ec_firmware: EcFirmwareProxy<'static>,
 }
 
 impl Proxies {
@@ -233,6 +243,7 @@ impl Proxies {
             thermal: proxy(conn).await?,
             usb: proxy(conn).await?,
             ec_log: proxy(conn).await?,
+            ec_firmware: proxy(conn).await?,
         })
     }
 }

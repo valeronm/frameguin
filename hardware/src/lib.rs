@@ -22,7 +22,8 @@
 //! `touchscreen` settles which of two routes a machine has, and is the role
 //! over either. `sbs` is the pack's own registers and what their words mean,
 //! `thermal` what the EC's memmap thermal bytes and its threshold command
-//! mean, `ec_log` what its uptime command says of restarts and forced power-offs,
+//! mean, `ec_firmware` what its version, chip and board commands answer,
+//! `ec_log` what its uptime command says of restarts and forced power-offs,
 //! [`blink`] when a reader waiting for a finger has the power LED lit, `pd`
 //! what the EC's cached PD controller version means,
 //! `pd_controller` what a PD controller reads of a port's cable, contract
@@ -64,6 +65,7 @@ pub mod device;
 pub(crate) mod dmi;
 pub(crate) mod drm;
 pub(crate) mod ec;
+pub(crate) mod ec_firmware;
 pub(crate) mod ec_log;
 pub(crate) mod edid;
 pub(crate) mod esrt;

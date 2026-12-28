@@ -106,36 +106,37 @@ that came straight to it gets the same answers.
 
 ## Rows are layers, columns are devices
 
-A device — the battery, the power button LED, the haptic touchpad, the
-touch panel, the USB-C ports, the USB devices on the root ports, the
-chassis, the privacy switches, the temperature sensors and fans, the EC's
-log of its restarts and the power-offs it forced — is one column that
+A device — the battery, the power button LED, the haptic touchpad, the touch
+panel, the USB-C ports, the USB devices on the root ports, the chassis, the
+privacy switches, the temperature sensors and fans, the EC's log of its
+restarts and the power-offs it forced, the EC's firmware — is one column that
 crosses every layer the same way. A layer is one row that every device
 crosses. What a device must not know lives in another column; what a layer
 must not link lives in another row.
 
 A column need not reach every row: a USB-C port is switched off rarely and
-kept that way, so the ports have no tray item and no group of their own in
-the main window — a column stops where it runs out of things to be. Their
-switches sit on the ports' page in Readings, and they put one row in the
-Charging State group, that being the question it answers: what is coming
-in, beside what the pack is doing about it — which is why that group is
-named for the subject rather than for the battery whose control it otherwise
-holds. The chassis, the privacy switches and the EC's log put nothing in the
-main window at all; their columns end at the Readings window. The
-temperature sensors and fans are read there too, and put a tab in the main
-window, the Fans tab: the cooling state over the one Fan group, where the
-fan starts under the EC's logic or which curve Frameguin runs it along. The EC's log is not in the reading
-either: an EC restart takes the host down, so it is fixed for the app's run
-and its page reads it when shown. The USB devices end at the Readings window
-too, and are placed under their port by `model::port` rather than by the
-daemon, which knows the board's name but not where its sockets are.
-The battery extender is a feature of the
-battery's column rather than a column of its own, and still takes a Readings
-page beside the pack's: a page is drawn for what a reader looks for, not
-for the column behind it. By the same measure the input deck, a feature of
-the chassis, is a group on the Chassis page, its mode and its reset
-included.
+kept that way, so the ports have no tray item and no group of their own in the
+main window — a column stops where it runs out of things to be. Their switches
+sit on the ports' page in Readings, and they put one row in the Charging State
+group, that being the question it answers: what is coming in, beside what the
+pack is doing about it — which is why that group is named for the subject
+rather than for the battery whose control it otherwise holds. The chassis, the
+privacy switches, the EC's log and its firmware put nothing in the main window
+at all; their columns end at the Readings window. The temperature sensors and
+fans are read there too, and put a tab in the main window, the Fans tab: the
+cooling state over the one Fan group, where the fan starts under the EC's
+logic or which curve Frameguin runs it along. The EC's log is not in the
+reading either: an EC restart takes the host down, so it is fixed for the
+app's run and its page reads it when shown, with the firmware, which only a
+flash changes. The two are devices apart because firmware may answer for one
+and not the other, and the page is there for either. The USB devices end at
+the Readings window too, and are placed under their port by `model::port`
+rather than by the daemon, which knows the board's name but not where its
+sockets are. The battery extender is a feature of the battery's column rather
+than a column of its own, and still takes a Readings page beside the pack's: a
+page is drawn for what a reader looks for, not for the column behind it. By
+the same measure the input deck, a feature of the chassis, is a group on the
+Chassis page, its mode and its reset included.
 
 | Layer | Crate | Links | Owns | Must not know | Tested against |
 |---|---|---|---|---|---|
@@ -145,7 +146,7 @@ included.
 | Control traits | `contract` | serde, zvariant | One trait per device, one async fn per operation; the values they carry and the encoding those cross the bus in; `DeviceError` | How an operation is reached; the bus | Its own encodings, round-tripped |
 | Bus | `wire`, `daemon` | zbus, polkit | One proxy per interface, `Bus` implementing the traits over them, and how `DeviceError` crosses (`wire`); `Served<Device>`, authorizing every write attempt before anything else (`daemon`) | Anything that touches hardware (`wire`); which EC command a role sends (`daemon`) | Its own `wire` proxies over a socket pair, the devices on the same stubs |
 | Devices | `hardware` | `contract` | `detect()`, the control impl with its argument checks and skips, the part's `Identity`, mirrors under a declared lifetime, arbitrations | The bus, polkit | The stub per role and the store in memory, in `hardware::testing` |
-| Roles | `hardware` | — | One trait per hardware need: `Charger`, `Pack`, `PowerLedEc`, `LedClass`, `SideEnables`, `HapticPad`, `TouchSwitch`, `PdPorts`, `Outputs`, `ChassisEc`, `PrivacyEc`, `EcLogEc`, `ThermalEc`, `Store`, `UsbTree` | Who calls them | — |
+| Roles | `hardware` | — | One trait per hardware need: `Charger`, `Pack`, `PowerLedEc`, `LedClass`, `SideEnables`, `HapticPad`, `TouchSwitch`, `PdPorts`, `Outputs`, `ChassisEc`, `PrivacyEc`, `EcLogEc`, `EcFirmwareEc`, `ThermalEc`, `Store`, `UsbTree` | Who calls them | — |
 | Transports | `hardware` | `framework_lib`, hidapi, libc | `Ec` and its lock, the sysfs LED node, the GPIO pad, the panel and touchpad HID, the SMBIOS table, the state file, the sysfs USB tree, the net, DRM and SCSI classes | Devices, policy, the bus | The machine |
 
 The two trait rows are the seams. A stub replaces the real thing at either,

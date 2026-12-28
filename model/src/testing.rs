@@ -6,12 +6,12 @@ use frameguin_contract::{
     Attached, BatteryCondition, BatteryControl, BatteryFeature, BatteryInfo, Board, BoardControl,
     ChargeCurrentLimit, ChargeFlow, ChargeLimiter, ChargingLedControl, ChargingLedFeature,
     ChargingLedSide, ChassisControl, ChassisFeature, ChassisState, ClickForce, CurveSetting,
-    DeckMode, DeckState, DeviceError, DeviceResult, EcLog, EcLogControl, ExtenderStage,
-    ExtenderState, Fan, FanCurve, FanDuty, FingerprintServiceControl, NO_CHARGE_LIMIT, PortSet,
-    PortState, PortsControl, PowerLedControl, PowerLedFeature, PowerLedLevel, PrivacyState,
-    PrivacySwitchesControl, Sensor, SensorReading, Temperature, ThermalControl, ThermalFeature,
-    ThermalLayout, ThermalState, Thresholds, Throttle, ThrottleSource, TouchpadControl,
-    TouchscreenControl, UsbControl,
+    DeckMode, DeckState, DeviceError, DeviceResult, EcFirmware, EcFirmwareControl, EcLog,
+    EcLogControl, ExtenderStage, ExtenderState, Fan, FanCurve, FanDuty, FingerprintServiceControl,
+    NO_CHARGE_LIMIT, PortSet, PortState, PortsControl, PowerLedControl, PowerLedFeature,
+    PowerLedLevel, PrivacyState, PrivacySwitchesControl, Sensor, SensorReading, Temperature,
+    ThermalControl, ThermalFeature, ThermalLayout, ThermalState, Thresholds, Throttle,
+    ThrottleSource, TouchpadControl, TouchscreenControl, UsbControl,
 };
 
 use crate::fixtures::card;
@@ -91,6 +91,7 @@ pub(crate) struct Machine {
     pub(crate) thermal: Fault,
     pub(crate) usb: Fault,
     pub(crate) ec_log: Fault,
+    pub(crate) ec_firmware: Fault,
     pub(crate) charge_limit: Fault,
     pub(crate) extender: Cell<bool>,
     /// What limits the charge rate, and None on a battery not offering it.
@@ -129,6 +130,7 @@ impl Default for Machine {
             thermal: Fault::default(),
             usb: Fault::default(),
             ec_log: Fault::default(),
+            ec_firmware: Fault::default(),
             charge_limit: Fault::default(),
             extender: Cell::new(false),
             limiter: Cell::new(None),
@@ -173,7 +175,8 @@ impl Machine {
             privacy_switches: Fault::failing(error.clone()),
             thermal: Fault::failing(error.clone()),
             usb: Fault::failing(error.clone()),
-            ec_log: Fault::failing(error),
+            ec_log: Fault::failing(error.clone()),
+            ec_firmware: Fault::failing(error),
             ..Self::default()
         })
     }
@@ -311,6 +314,12 @@ impl EcLogControl for Machine {
             crashed: None,
             power_offs: Vec::new(),
         })
+    }
+}
+
+impl EcFirmwareControl for Machine {
+    async fn firmware(&self) -> DeviceResult<EcFirmware> {
+        self.ec_firmware.read(EcFirmware::default())
     }
 }
 

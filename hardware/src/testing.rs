@@ -22,8 +22,10 @@ use frameguin_contract::{
 use crate::bay;
 use crate::drm::{Displays, Outputs};
 use crate::ec::{
-    self, Charger, ChassisEc, EcLogEc, Pack, PdPorts, PowerLedEc, PrivacyEc, SideEnables, ThermalEc,
+    self, Charger, ChassisEc, EcFirmwareEc, EcLogEc, Pack, PdPorts, PowerLedEc, PrivacyEc,
+    SideEnables, ThermalEc,
 };
+use crate::ec_firmware::RawVersions;
 use crate::ec_log::RawUptime;
 use crate::led::LedClass;
 use crate::lifetime::{EcBoot, Holders};
@@ -982,6 +984,76 @@ impl EcLogEc for Uptime {
     fn panic_recorded(&self) -> DeviceResult<bool> {
         self.panic
             .ok_or_else(|| DeviceError::Failed("invalid command".into()))
+    }
+}
+
+/// The default runs its RW copy, a build newer than its RO one.
+pub struct Copies {
+    /// Empty for a copy the EC could not read.
+    pub ro: &'static str,
+    pub rw: &'static str,
+    /// The EC's `ec_image`: 1 for RO, 2 for RW.
+    pub running: u32,
+    /// None, here and in `chip` and `board_version`, for an EC refusing the
+    /// read.
+    pub build_info: Option<&'static str>,
+    /// The maker and the model.
+    pub chip: Option<(&'static str, &'static str)>,
+    pub board_version: Option<u16>,
+    /// Firmware without the version command.
+    pub refusing: bool,
+}
+
+impl Default for Copies {
+    fn default() -> Self {
+        Self {
+            ro: "sakura-3.0.2-cf48815",
+            rw: "sakura-3.0.4-34ebc93",
+            running: 2,
+            build_info: Some("sakura-3.0.4-34ebc93 2026-07-14 09:12:40 lotus@ip-172-26-3-226"),
+            chip: Some(("Nuvoton", "npcx9m3f")),
+            board_version: Some(12),
+            refusing: false,
+        }
+    }
+}
+
+/// `text` as the EC answers it, zeros to the end of the field.
+fn field(text: &str) -> [u8; 32] {
+    let mut field = [0; 32];
+    field[..text.len()].copy_from_slice(text.as_bytes());
+    field
+}
+
+fn answered<T>(answer: Option<T>) -> DeviceResult<T> {
+    answer.ok_or_else(|| DeviceError::Failed("invalid command".into()))
+}
+
+impl EcFirmwareEc for Copies {
+    fn versions(&self) -> DeviceResult<RawVersions> {
+        answered((!self.refusing).then(|| RawVersions {
+            ro: field(self.ro),
+            rw: field(self.rw),
+            running: self.running,
+        }))
+    }
+
+    fn build_info(&self) -> DeviceResult<String> {
+        answered(self.build_info.map(str::to_owned))
+    }
+
+    fn chip_info(&self) -> DeviceResult<Vec<u8>> {
+        answered(
+            self.chip
+                .map(|(maker, model)| [field(maker), field(model), field("")].concat()),
+        )
+    }
+
+    fn board_version(&self) -> DeviceResult<Vec<u8>> {
+        answered(
+            self.board_version
+                .map(|version| version.to_le_bytes().to_vec()),
+        )
     }
 }
 

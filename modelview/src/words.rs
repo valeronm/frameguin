@@ -7,6 +7,9 @@ use std::fmt::Display;
 /// of them owns.
 pub const NO_SUPPLY: &str = "Not connected";
 
+/// In place of a value that could not be read.
+pub const UNAVAILABLE: &str = "Unavailable";
+
 /// Parts read on one line, separated alike wherever a line lists them.
 #[must_use]
 pub fn joined<S: AsRef<str>>(parts: impl IntoIterator<Item = S>) -> String {

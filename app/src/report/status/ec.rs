@@ -1,11 +1,13 @@
-//! The embedded controller: when and why it last restarted, whether it
-//! recorded a crash, and the power-offs it forced since.
+//! The embedded controller: its two firmware copies and the hardware they run
+//! on, when and why it last restarted, whether it recorded a crash, and the
+//! power-offs it forced since.
 //!
-//! An EC restart and a forced power-off both take the host down, so no value
-//! here changes while this app runs: the page reads when shown, outside the
-//! feed.
+//! An EC restart and a forced power-off both take the host down, so nothing in
+//! the log changes while this app runs, and the firmware changes only when
+//! flashed: the page reads when shown, outside the feed.
 //!
-//! What each value is *called* is `frameguin_modelview::ec_log`'s.
+//! What each value is *called* is `frameguin_modelview::ec_firmware`'s and
+//! `frameguin_modelview::ec_log`'s.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,8 +15,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use adw::prelude::*;
 use frameguin_contract as contract;
+use frameguin_model::control::ec_firmware::EcFirmware;
 use frameguin_model::control::ec_log::EcLog;
 use frameguin_modelview::date::spelled;
+use frameguin_modelview::ec_firmware;
 use frameguin_modelview::ec_log::{
     NO_POWER_OFFS, UNAVAILABLE, crash_label, power_off_label, power_off_note, reset_label,
     running_for,
@@ -30,30 +34,81 @@ const TITLE: &str = "Embedded Controller";
 pub(super) fn add(
     sidebar: &Rc<Sidebar>,
     section: Section,
-    control: &Rc<EcLog<Bus>>,
+    firmware: Option<&Rc<EcFirmware<Bus>>>,
+    log: Option<&Rc<EcLog<Bus>>>,
     writes: &Rc<Writes>,
 ) {
     let page = adw::PreferencesPage::new();
-    let shown = Rc::new(Shown::build(&page));
-    let control = control.clone();
-    let writes = writes.clone();
-    page.connect_map(move |_| {
-        let (control, shown, writes) = (control.clone(), shown.clone(), writes.clone());
-        glib::spawn_future_local(async move {
-            match control.read().await {
-                Ok(log) => shown.show(&log),
-                Err(e) => {
-                    shown.unread();
-                    writes.toast_error("Reading the embedded controller", e);
-                }
-            }
+    if let Some(control) = firmware {
+        let shown = Rc::new(ShownFirmware::build(&page));
+        let (control, writes) = (control.clone(), writes.clone());
+        page.connect_map(move |_| {
+            let (control, shown, writes) = (control.clone(), shown.clone(), writes.clone());
+            glib::spawn_future_local(async move {
+                let firmware = control.read().await.unwrap_or_else(|e| {
+                    writes.toast_error("Reading the embedded controller's firmware", e);
+                    // A flash may have replaced what an earlier read showed.
+                    contract::EcFirmware::default()
+                });
+                shown.show(&firmware);
+            });
         });
-    });
-    // After the handler: the stack may map the page as it is added.
+    }
+    if let Some(control) = log {
+        let shown = Rc::new(ShownLog::build(&page));
+        let (control, writes) = (control.clone(), writes.clone());
+        page.connect_map(move |_| {
+            let (control, shown, writes) = (control.clone(), shown.clone(), writes.clone());
+            glib::spawn_future_local(async move {
+                match control.read().await {
+                    Ok(log) => shown.show(&log),
+                    Err(e) => {
+                        shown.unread();
+                        writes.toast_error("Reading the embedded controller's log", e);
+                    }
+                }
+            });
+        });
+    }
+    // After the handlers: the stack may map the page as it is added.
     sidebar.add(section, TITLE, &page);
 }
 
-struct Shown {
+struct ShownFirmware {
+    group: adw::PreferencesGroup,
+    rows: RefCell<Vec<adw::ActionRow>>,
+}
+
+impl ShownFirmware {
+    fn build(page: &adw::PreferencesPage) -> Self {
+        let group = adw::PreferencesGroup::builder().title("Firmware").build();
+        page.add(&group);
+        Self {
+            group,
+            rows: RefCell::default(),
+        }
+    }
+
+    fn show(&self, firmware: &contract::EcFirmware) {
+        for row in self.rows.take() {
+            self.group.remove(&row);
+        }
+        let rows = ec_firmware::rows(firmware)
+            .into_iter()
+            .map(|shown| {
+                let (row, value) = value_row(&self.group, shown.title);
+                value.set_label(&shown.value);
+                // The builder is whatever the build machine called itself.
+                row.set_use_markup(false);
+                row.set_subtitle(&shown.note.unwrap_or_default());
+                row
+            })
+            .collect();
+        self.rows.replace(rows);
+    }
+}
+
+struct ShownLog {
     started_row: adw::ActionRow,
     started: gtk4::Label,
     reset: gtk4::Label,
@@ -62,7 +117,7 @@ struct Shown {
     rows: RefCell<Vec<adw::ActionRow>>,
 }
 
-impl Shown {
+impl ShownLog {
     fn build(page: &adw::PreferencesPage) -> Self {
         let controller = adw::PreferencesGroup::new();
         let power_offs = adw::PreferencesGroup::builder()

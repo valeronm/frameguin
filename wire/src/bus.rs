@@ -6,10 +6,11 @@ use frameguin_contract::{
     Attached, BatteryCondition, BatteryControl, BatteryFeature, BatteryInfo, Board, BoardControl,
     ChargeCurrentLimit, ChargeLimiter, ChargingLedControl, ChargingLedFeature, ChargingLedSide,
     ChassisControl, ChassisFeature, ChassisState, ClickForce, CurveSetting, DeckMode, DeckState,
-    DeviceResult, EcLog, EcLogControl, ExtenderState, FanCurve, FanDuty, FingerprintServiceControl,
-    PortSet, PortState, PortsControl, PowerLedControl, PowerLedFeature, PowerLedLevel,
-    PrivacyState, PrivacySwitchesControl, ThermalControl, ThermalFeature, ThermalLayout,
-    ThermalState, Thresholds, Throttle, TouchpadControl, TouchscreenControl, UsbControl,
+    DeviceResult, EcFirmware, EcFirmwareControl, EcLog, EcLogControl, ExtenderState, FanCurve,
+    FanDuty, FingerprintServiceControl, PortSet, PortState, PortsControl, PowerLedControl,
+    PowerLedFeature, PowerLedLevel, PrivacyState, PrivacySwitchesControl, ThermalControl,
+    ThermalFeature, ThermalLayout, ThermalState, Thresholds, Throttle, TouchpadControl,
+    TouchscreenControl, UsbControl,
 };
 
 use crate::{FrameguinProxy, Proxies, from_bus_error, proxy};
@@ -181,6 +182,12 @@ impl PrivacySwitchesControl for Bus {
 impl EcLogControl for Bus {
     async fn log(&self) -> DeviceResult<EcLog> {
         call(self.devices.ec_log.get_log()).await
+    }
+}
+
+impl EcFirmwareControl for Bus {
+    async fn firmware(&self) -> DeviceResult<EcFirmware> {
+        call(self.devices.ec_firmware.get_firmware()).await
     }
 }
 

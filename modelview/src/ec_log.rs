@@ -3,12 +3,10 @@
 use frameguin_contract::{PowerOffCause, ResetReason};
 
 use crate::units::duration;
+pub use crate::words::UNAVAILABLE;
 
 /// In place of the list where the log is empty.
 pub const NO_POWER_OFFS: &str = "None recorded since the controller started";
-
-/// In place of a value that could not be read.
-pub const UNAVAILABLE: &str = "Unavailable";
 
 /// How long the controller has run, both in Unix seconds.
 #[must_use]

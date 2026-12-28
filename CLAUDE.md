@@ -156,8 +156,8 @@ it and the non-obvious constraints.
   widget it hangs on, so nothing in it can reach back up the widget tree and
   outlive the window — which is why the sidebar holds the split view weakly.
   The embedded controller's page is the one not fed: an EC restart takes the
-  host down, so its log is fixed for the app's run and is read each time the
-  page is shown.
+  host down, so its log is fixed for the app's run, and only a flash changes
+  its firmware, so both are read each time the page is shown.
   A port's page is fed rather than polled like everything else that
   repeats: the main window's charger row shows the same read, which is what
   makes the ports an extra on the feed below rather than this window's own
@@ -296,6 +296,8 @@ it and the non-obvious constraints.
   `fan_curve.rs` each board's fan speeds, the speed a curve asks for and
   the step a tick takes toward it, apart from the device for the same
   reason —
+  `ec_firmware.rs` what the version, chip and board commands say of the EC's
+  firmware and what it runs on, apart from `ec.rs` for the same reason —
   `ec_log.rs` what the uptime command says of the EC's restarts and the
   power-offs it forced, apart from `ec.rs` for the same reason —
   `blink.rs` when a waiting reader has the power LED lit or dark, apart from
