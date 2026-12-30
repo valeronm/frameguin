@@ -344,6 +344,16 @@ Registers read, all plain word reads:
   writer of this command set it, and nothing in the answer says which.
   Every Framework branch carries it. The answer opens with the mode in
   force: 0 normal, 1 idle, 2 discharging.
+- The stored ceiling can stand with no window held, and the pack then
+  charges to 100 %. The EC compares the ceiling each second with the one it
+  last applied, not with the window, so storing the same value again changes
+  nothing; storing another value and then the first brings the window back.
+  Seen on the Laptop 13 Pro after an EC start.
+- An EC start can leave that state behind: `charger_init` switches the
+  sustainer off, and where the hooks before it take over a second, the first
+  of those checks has already applied the ceiling. A battery that leaves its
+  reads unanswered for a second does this in the EC's own test suite; what
+  delayed the start on the laptop is unknown.
 
 ## Charge current limit
 
