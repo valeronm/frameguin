@@ -127,8 +127,8 @@ Once installed, launch Frameguin from your app grid or by running `frameguin`.
 
 The GUI runs unprivileged and talks over D-Bus to a small system service
 (`frameguin-daemon`) that starts on demand and exits when idle — unless it is
-watching the fingerprint reader for the power button's blink, which only a
-running daemon can do.
+running a fan curve or watching the fingerprint reader for the power button's
+blink, which only a running daemon can do.
 
 - **Root isolation:** Only the daemon touches the hardware, accepting a fixed,
   validated set of operations.
