@@ -224,6 +224,16 @@ pub(crate) fn show(parent: Option<&gtk::Window>) {
         ))),
     );
     about.add_legal_section(
+        "framework-control",
+        None,
+        gtk::License::Custom,
+        Some(&legal_markup(concat!(
+            include_str!("../data/framework_control/COPYING"),
+            "\n",
+            include_str!("../data/framework_control/LICENSE")
+        ))),
+    );
+    about.add_legal_section(
         "Tux",
         None,
         gtk::License::Custom,
