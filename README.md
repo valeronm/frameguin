@@ -163,7 +163,8 @@ Other community tools target the same hardware (see
 - **[framework_tool](https://github.com/FrameworkComputer/framework-system)** — Framework's official CLI (uses `sudo`).
 - **[YAFI](https://github.com/Steve-Tech/YAFI)** — GTK4/libadwaita GUI that talks to the EC directly.
 - **[framework-tool-tui](https://github.com/grouzen/framework-tool-tui)** — terminal dashboard run under `sudo`.
-- **[framework-control](https://github.com/ozturkkl/framework-control)** — background service with a browser UI.
+- **[framework-control](https://github.com/ozturkkl/framework-control)** — background service with a browser UI. Frameguin's fan curve adapts its curve interpolation and stepping, under the MIT License.
+- **[framework-fingerprint-led-blink](https://github.com/alejandroqh/framework-fingerprint-led-blink)** — service that only blinks the power button while the fingerprint reader waits, and where the idea for Frameguin's fingerprint indicator came from.
 
 ## Contributing & License
 
