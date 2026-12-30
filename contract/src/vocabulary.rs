@@ -153,6 +153,16 @@ impl Platform {
             Self::Unknown => None,
         }
     }
+
+    /// A laptop charges through its USB-C ports, every one of which takes a
+    /// charger; the Desktop runs off a supply of its own.
+    #[must_use]
+    pub const fn charges_through_ports(self) -> bool {
+        match self.series() {
+            Some(Series::Laptop13 | Series::Laptop12 | Series::Laptop16) => true,
+            Some(Series::Desktop) | None => false,
+        }
+    }
 }
 
 /// What a battery offers past the block every pack answers with, each a
@@ -1799,6 +1809,15 @@ mod tests {
         assert_eq!(Platform::DesktopAmdAiMax300.series(), Some(Series::Desktop));
         assert_eq!(Platform::DesktopAmdAiMax400.series(), Some(Series::Desktop));
         assert_eq!(Platform::Unknown.series(), None);
+    }
+
+    #[test]
+    fn only_a_known_laptop_charges_through_its_ports() {
+        assert!(Platform::Laptop12Gen13.charges_through_ports());
+        assert!(Platform::Laptop13ProUltra3.charges_through_ports());
+        assert!(Platform::Laptop16AmdAi300.charges_through_ports());
+        assert!(!Platform::DesktopAmdAiMax300.charges_through_ports());
+        assert!(!Platform::Unknown.charges_through_ports());
     }
 
     #[test]

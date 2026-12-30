@@ -1,6 +1,6 @@
 //! Which ports may not be turned off, and why.
 
-use frameguin_contract::{DeviceError, OffRefusal, Platform, Series};
+use frameguin_contract::{DeviceError, OffRefusal, Platform};
 
 use crate::drm::Displays;
 
@@ -32,7 +32,7 @@ fn last_port(
     port: u8,
     enabled: impl IntoIterator<Item = (u8, Option<bool>)>,
 ) -> Option<OffRefusal> {
-    if !charges_through_ports(platform) {
+    if !platform.charges_through_ports() {
         return None;
     }
     let mut unknown = false;
@@ -48,15 +48,6 @@ fn last_port(
     } else {
         OffRefusal::LastPort
     })
-}
-
-/// A laptop charges through its USB-C ports, every one of which takes a
-/// charger; the Desktop runs off a supply of its own.
-fn charges_through_ports(platform: Platform) -> bool {
-    matches!(
-        platform.series(),
-        Some(Series::Laptop13 | Series::Laptop12 | Series::Laptop16)
-    )
 }
 
 /// A refusal the readings settle is `InvalidArgs`; one left open by a

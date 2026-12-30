@@ -2,8 +2,8 @@
 
 use frameguin_contract::{
     ActiveLatency, ActiveVbus, Cable, CableKind, CableLatency, CableRating, CableSpeed, DataRole,
-    Epr, OffRefusal, PassiveLatency, PdContract, PeakCurrent, PortMask, PortPartner, PortReading,
-    PortState, PowerRole, SupplyKind,
+    Epr, OffRefusal, PassiveLatency, PdContract, PeakCurrent, Platform, PortMask, PortPartner,
+    PortReading, PortState, PowerRole, SupplyKind,
 };
 use frameguin_model::control::ports::{
     BusVoltage, Flow, VoltageWindow, attached, carries_power, flow, powering,
@@ -243,18 +243,25 @@ pub fn supply_port(ports: &[PortState], placement: Placement) -> Option<String> 
     powering(ports).map(|(index, _)| port::label(placement, index))
 }
 
-/// The supply and where it comes in, joined for a caller with one line to
-/// put both on, and None where nothing is supplying — an unmeasured board
-/// still joins, its port named by number.
-///
-/// The words only; what the line is *about* is the caller's to say, as a row
-/// title is everywhere else.
-#[must_use]
-pub fn powered_from(ports: &[PortState], placement: Placement) -> Option<String> {
+fn powered_from(ports: &[PortState], placement: Placement) -> Option<String> {
     powering(ports).map(|(index, port)| joined([power(port), port::label(placement, index)]))
 }
 
-/// [`powered_from`], with the absence named where nothing is supplying.
+/// The supply and its port on one line. With nothing supplying, a board that
+/// charges through its ports reads "No charger", since "Not connected" on a
+/// line about the ports would read as nothing being plugged in, and any other
+/// board gets None.
+#[must_use]
+pub fn ports_summary(ports: &[PortState], platform: Platform) -> Option<String> {
+    powered_from(ports, Placement::of(platform)).or_else(|| {
+        platform
+            .charges_through_ports()
+            .then(|| "No charger".to_owned())
+    })
+}
+
+/// The supply and its port on one line, "Not connected" where nothing is
+/// supplying.
 #[must_use]
 pub fn supply_summary(ports: &[PortState], placement: Placement) -> String {
     powered_from(ports, placement).unwrap_or_else(|| NO_SUPPLY.to_owned())
@@ -505,7 +512,7 @@ mod tests {
         NOTHING_ATTACHED, PortLine, Socket, bus_track, cable_label, cable_length_label,
         cable_rating_label, cable_speed_label, cable_type_label, carried, data_role_label,
         display_port_label, line, measured_label, mismatch_label, out_of_range_label, peak_label,
-        port_line, power_limited_label, power_role_label, powered_from, socket, spoken,
+        port_line, ports_summary, power_limited_label, power_role_label, socket, spoken,
         supply_kind_label, supply_label, supply_summary,
     };
     use frameguin_model::fixtures::{cable, measured, offer, on, passive, port, reading};
@@ -635,7 +642,7 @@ mod tests {
     #[test]
     fn the_joined_line_carries_the_supply_and_its_port() {
         let ports: Vec<_> = (0..4).map(port).collect();
-        let line = |platform| powered_from(&ports, Placement::of(platform));
+        let line = |platform| ports_summary(&ports, platform);
         assert_eq!(
             line(Platform::Laptop13ProUltra3).as_deref(),
             Some("100 W · Right front")
@@ -648,14 +655,31 @@ mod tests {
     }
 
     #[test]
-    fn nothing_supplying_leaves_no_joined_line() {
-        let ports: Vec<_> = (1..4).map(port).collect();
-        assert_eq!(powered_from(&ports, Placement::default()), None);
+    fn a_line_with_nothing_supplying_names_no_port() {
+        assert_eq!(supply_summary(&[], Placement::default()), "Not connected");
     }
 
     #[test]
-    fn a_line_with_nothing_supplying_names_no_port() {
-        assert_eq!(supply_summary(&[], Placement::default()), "Not connected");
+    fn a_laptop_with_nothing_supplying_reads_as_having_no_charger() {
+        let ports: Vec<_> = (1..4).map(port).collect();
+        for platform in [
+            Platform::Laptop12Gen13,
+            Platform::Laptop13ProUltra3,
+            Platform::Laptop16Amd7040,
+        ] {
+            assert_eq!(
+                ports_summary(&ports, platform).as_deref(),
+                Some("No charger")
+            );
+        }
+    }
+
+    #[test]
+    fn a_board_not_known_to_charge_through_its_ports_misses_no_charger() {
+        let ports: Vec<_> = (1..3).map(port).collect();
+        for platform in [Platform::DesktopAmdAiMax300, Platform::Unknown] {
+            assert_eq!(ports_summary(&ports, platform), None);
+        }
     }
 
     fn worded(main: &str, lead: Option<&'static str>) -> PortLine {

@@ -28,7 +28,7 @@ use frameguin_modelview::port;
 use frameguin_modelview::ports::{
     DISPLAY_PORT, bus_track, cable_label, cable_type_label, carried, contract_type_label,
     data_role_label, display_port_label, measured_label, mismatch_label, out_of_range_label,
-    peak_label, power_limited_label, power_role_label, powered_from, refusal_label,
+    peak_label, ports_summary, power_limited_label, power_role_label, refusal_label,
     supply_kind_label, vconn_label,
 };
 use frameguin_modelview::track::Track;
@@ -362,7 +362,7 @@ impl Section {
             shown.powering.set(powering);
             shown
                 .row
-                .set_subtitle(&powered_from(ports, placement).unwrap_or_default());
+                .set_subtitle(&ports_summary(ports, self.control.platform()).unwrap_or_default());
         }
         if !same {
             sidebar.settle();

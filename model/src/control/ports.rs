@@ -13,7 +13,7 @@ use crate::port::Placement;
 
 pub struct Ports<C> {
     control: Rc<C>,
-    placement: Placement,
+    platform: Platform,
     switchable: PortSet,
 }
 
@@ -21,7 +21,7 @@ impl<C: PortsControl> Ports<C> {
     pub fn new(control: Rc<C>, platform: Platform, switchable: PortSet) -> Self {
         Self {
             control,
-            placement: Placement::of(platform),
+            platform,
             switchable,
         }
     }
@@ -47,10 +47,15 @@ impl<C: PortsControl> Ports<C> {
         self.control.set_enabled(port, enabled).await
     }
 
+    #[must_use]
+    pub fn platform(&self) -> Platform {
+        self.platform
+    }
+
     /// Where this board's sockets are, fixed for the device's run.
     #[must_use]
     pub fn placement(&self) -> Placement {
-        self.placement
+        Placement::of(self.platform)
     }
 }
 
